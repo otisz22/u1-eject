@@ -26,6 +26,8 @@ A bar pushed at one fixed point turns as soon as the load is off-centre. The fir
 | Test plate, 10x the resistance | 40° | 6° |
 | 400 random plates, 5-200 g, median | 11.5° | 2.1° |
 
+The first two rows replay the moves of the generated G-code in the model; the third row comes from `sim/sweep_sim.py`.
+
 The current design cleared 371 of the 400 random plates in the model, with the part weights known to ±20 %. Its weak spot is a single part that sticks far harder than the others. This is a comparison of designs, not a proof: real adhesion is not modelled.
 
 ## What happens at the end of a print
