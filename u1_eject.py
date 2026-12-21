@@ -2,41 +2,37 @@
 """
 U1 Eject: clear the plate at the end of a Snapmaker U1 print, so the next job can start by itself.
 
-How it works
-------------
-Every plate carries a printed SWEEPER behind the parts:
+Every plate carries a printed SWEEPER behind the parts (seen from above, front of the bed on top):
 
-      front of the bed (Y = 0, door)
       |  parts ...                         |
       |W                                  W|   W = side wings (5 mm tall)
       |BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|   B = blade (5 mm tall)
-           a                        a          a = low arms (2 mm tall)
-          \\_/                      \\_/         V-pockets (2 mm tall) - the nozzle sits in these
-      back of the bed (docks)
+      |  a                              a  |   a = low arms (2 mm tall)
+      |RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR|   R = rear rail (2 mm tall): can be pushed anywhere
+      |\\_/                            \\_/ |   V-pockets at both ends of the rail
 
-After the print the block written by this script
-  1. retracts like a toolchange, switches the heaters off and waits until the bed and the nozzle
-     are cool (PLA lets go of a cool textured PEI plate),
-  2. lowers the nozzle behind a V-pocket and pushes. The V centres the sweeper on the nozzle, so it
-     cannot slip sideways. A bar pushed at ONE point turns as soon as the load is uneven, so the
-     nozzle pushes the LEFT and the RIGHT pocket alternately in short steps: the sweeper "walks"
-     forward and stays square (worst case: step / pocket distance, about 3 degrees),
-  3. pushes until the blade is far beyond the front edge, so the parts and the sweeper fall off,
-  4. restores the motor current and re-homes X/Y, so steps lost in a blocked push cannot reach the
-     tool dock, then the stock PRINT_END follows.
+After the print, the block written by this script
+  1. retracts, switches the heaters off and waits until the bed and the nozzle are cool,
+  2. lowers the nozzle behind the rail and moves the sweeper forward step by step. Every step has
+     three pushes: first on the rail, in line with the friction centre of the sweeper and the parts
+     it has picked up so far (computed from the G-code); then at the left and the right V-pocket, to
+     the same Y. These two trim the sweeper square and keep it from drifting sideways,
+  3. goes on until the blade is far beyond the front edge, so the parts and the sweeper fall off,
+  4. restores the motor current, re-homes X/Y and prints the motor positions before and after
+     (GET_POSITION). u1_loop.py compares them: a difference means the push was blocked.
+
+Why three pushes: a bar pushed at one fixed point turns as soon as the load is off-centre, and a bar
+pushed only at its two ends see-saws around a heavy part in the middle without moving it.
+
 Safety choices: the nozzle only touches 2 mm tall features (the tall blade stays 5 cm in front of
 it), the nozzle is cold, all moves are slow, and the X/Y motor current is reduced to 0.5 A while
 pushing. The U1's own homing runs the gantry into its end stop at 0.65 A (homing_xyz_override in
-the printer configuration) and restores the run current afterwards, so the push is weaker than a
-stock homing move, and the G28 at the end of the block restores the current by itself as well.
+the printer configuration) and restores the run current afterwards.
 
-Commands
---------
-  python3 u1_eject.py sweeper -o sweeper.stl        # the sweeper model (plate coordinates)
+  python3 u1_eject.py sweeper -o sweeper.stl         # the sweeper model (plate coordinates)
   python3 u1_eject.py post plate.gcode -o out.gcode  # add the eject block to a sliced file
 The geometry options must be the same for both commands (defaults fit the 270 mm U1 plate).
-`post` checks the plate (sweeper found where expected, every part inside the swept area) and
-refuses to write a file it cannot vouch for.
+`post` refuses to write a file it cannot vouch for.
 """
 import argparse
 import math
@@ -59,15 +55,15 @@ def add_geometry_args(p):
     p.add_argument('--wing', type=float, default=15.0, help='side wing length towards the front, mm')
     p.add_argument('--arm', type=float, default=45.0, help='arm length (blade to pocket), mm')
     p.add_argument('--pad-h', type=float, default=2.0, help='arm and pocket height, mm')
-    p.add_argument('--pocket-dx', type=float, default=80.0, help='pocket distance from the middle, mm')
+    p.add_argument('--pocket-dx', type=float, default=97.0, help='pocket distance from the middle, mm')
 
 
 class Geo:
     WEB = 4.0          # solid part of the pocket in front of the seat
     SEAT = 3.0         # half width of the flat seat
-    MOUTH = 15.0       # half width of the V mouth
-    DEPTH = 12.0       # V depth
-    TIP = 3.0          # flat width of a cheek tip
+    MOUTH = 9.0        # half width of the V mouth
+    DEPTH = 7.0        # V depth
+    TIP = 9.0          # flat width of a cheek tip
     ARM_W = 8.0
     WING_W = 3.0
 
@@ -82,6 +78,7 @@ class Geo:
         self.yr = self.ys + self.DEPTH                    # pocket rear (cheek tips)
         self.half = self.MOUTH + self.TIP                 # pocket half width
         self.reach = self.ys - self.yf                    # seat to blade front
+        self.free = (self.xc[0] + self.half + 4.0, self.xc[1] - self.half - 4.0)   # rail without cheeks
 
     def bbox(self):
         return (self.x0, self.yf - self.wing, self.x1, self.yr)
@@ -92,10 +89,10 @@ class Geo:
         out = [([(self.x0, self.yf), (self.x1, self.yf), (self.x1, self.yb), (self.x0, self.yb)], 0, self.bh)]
         for xa, xb in ((self.x0, self.x0 + self.WING_W), (self.x1 - self.WING_W, self.x1)):
             out.append(([(xa, self.yf - self.wing), (xb, self.yf - self.wing), (xb, self.yf + o), (xa, self.yf + o)], 0, self.bh))
+        out.append(([(self.x0, self.yweb), (self.x1, self.yweb), (self.x1, self.ys), (self.x0, self.ys)], 0, self.ph))
         for xc in self.xc:
             w = self.ARM_W / 2.0
             out.append(([(xc - w, self.yb - o), (xc + w, self.yb - o), (xc + w, self.yweb + o), (xc - w, self.yweb + o)], 0, self.ph))
-            out.append(([(xc - self.half, self.yweb), (xc + self.half, self.yweb), (xc + self.half, self.ys), (xc - self.half, self.ys)], 0, self.ph))
             out.append(([(xc + self.SEAT, self.ys - o), (xc + self.half, self.ys - o), (xc + self.half, self.yr), (xc + self.MOUTH, self.yr)], 0, self.ph))
             out.append(([(xc - self.half, self.ys - o), (xc - self.SEAT, self.ys - o), (xc - self.MOUTH, self.yr), (xc - self.half, self.yr)], 0, self.ph))
         return out
@@ -153,25 +150,71 @@ def parse(lines):
     return objs, tool, zmax, end_idx
 
 
-def walk_plan(g, a):
-    """Seat targets for the alternating pushes: [(pocket index, seat Y after the push)]."""
+G_PER_MM = math.pi * (1.75 / 2.0) ** 2 * 1.24e-3     # PLA filament, g per mm of extrusion
+
+
+def find_loads(lines, sweeper, end_idx, cell=2.0):
+    """Separate bodies on the plate (sweeper excluded), from the extrusion moves themselves:
+    [dict(g, x, x0, x1, y0, y1)]. Bodies are connected areas of the extruded footprint."""
+    grid = {}
+    obj, x, y, on = None, None, None, False
+    sw_g = 0.0
+    for ln in lines[:end_idx]:
+        if ln.startswith('EXCLUDE_OBJECT_START'):
+            obj, on = ln.split('NAME=')[1].strip(), True; continue
+        if ln.startswith('EXCLUDE_OBJECT_END'):
+            on = False; continue
+        if not ln.startswith(('G0 ', 'G1 ')):
+            continue
+        c = ln.split(';')[0]
+        v = {k: float(n) for k, n in re.findall(r'([XYE])(-?\d*\.?\d+)', c)}
+        nx, ny = v.get('X', x), v.get('Y', y)
+        e = v.get('E', 0.0)
+        if on and e > 0 and ('X' in v or 'Y' in v) and None not in (x, y):
+            if obj == sweeper:
+                sw_g += e * G_PER_MM
+            else:
+                n = max(1, int(math.hypot(nx - x, ny - y) / (cell / 2.0)))
+                for i in range(n):
+                    t = (i + 0.5) / n
+                    k = (int((x + (nx - x) * t) // cell), int((y + (ny - y) * t) // cell))
+                    grid[k] = grid.get(k, 0.0) + e * G_PER_MM / n
+        x, y = nx, ny
+    out, todo = [], set(grid)
+    while todo:
+        st, body = [todo.pop()], []
+        while st:
+            k = st.pop(); body.append(k)
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    q = (k[0] + dx, k[1] + dy)
+                    if q in todo:
+                        todo.remove(q); st.append(q)
+        m = sum(grid[k] for k in body)
+        out.append(dict(g=m, x=sum(grid[k] * (k[0] + 0.5) for k in body) / m * cell,
+                        x0=min(k[0] for k in body) * cell, x1=(max(k[0] for k in body) + 1) * cell,
+                        y0=min(k[1] for k in body) * cell, y1=(max(k[1] for k in body) + 1) * cell))
+    return sorted(out, key=lambda b: -b['y1']), sw_g
+
+
+def walk_plan(g, a, loads, sw_g):
+    """[(seat Y, [push X, ...])] for every step."""
     s_end = a.yend - a.rc
-    targets = []
-    k = 1
+    plan, k = [], 1
     while True:
-        s = g.ys - k * a.step
+        s = max(g.ys - k * a.step, s_end)
+        got = [b for b in loads if b['y1'] >= s - g.reach]
+        m = sw_g + sum(b['g'] for b in got)
+        cx = (sw_g * g.xm + sum(b['g'] * b['x'] for b in got)) / m
+        cx = min(max(cx, g.free[0]), g.free[1])
+        ends = g.xc if k % 2 else g.xc[::-1]
+        plan.append((s, [cx, ends[0], ends[1]]))
         if s <= s_end:
-            break
-        targets.append(s)
+            return plan
         k += 1
-    plan = [(i % 2, s) for i, s in enumerate(targets)]
-    n = len(plan)
-    plan.append((n % 2, s_end))
-    plan.append(((n + 1) % 2, s_end))
-    return plan
 
 
-def block(a, g, tool, zmax):
+def block(a, g, tool, zmax, plan):
     ext = 'extruder' if tool == 0 else 'extruder%d' % tool
     zsafe = min(round(zmax + 3.0, 2), 268.0)
     y_back = g.yr + a.behind
@@ -196,6 +239,8 @@ def block(a, g, tool, zmax):
     w('M106 S0')
     w('M106 P2 S0')
     w('RESPOND MSG="U1 Eject: sweeping"')
+    w('M400')
+    w('GET_POSITION ; motor positions before the push, for the blocked-push check')
     w('SET_VELOCITY_LIMIT ACCEL=%d ACCEL_TO_DECEL=%d' % (a.accel, a.accel // 2))
     w('SET_TMC_CURRENT STEPPER=stepper_x CURRENT=%.2f' % a.current)
     w('SET_TMC_CURRENT STEPPER=stepper_y CURRENT=%.2f' % a.current)
@@ -205,76 +250,73 @@ def block(a, g, tool, zmax):
     w('G1 X%.1f Y%.1f F%d' % (xc0 - g.half - 7.0, ymid, a.travel))
     w('G1 Z%.2f F600' % (g.ph + 0.5))
     w('G1 X%.1f F%d ; pass over the pocket: a drip longer than 0.5 mm is knocked off' % (xc0 + g.half + 7.0, a.feed))
-    w('G1 X%.1f Y%.1f F%d' % (xc0, y_back, a.travel))
+    w('G1 X%.1f Y%.1f F%d' % (plan[0][1][0], y_back, a.travel))
     w('G1 Z%.2f F300' % a.zpush)
-    plan = walk_plan(g, a)
-    prev_pocket = None
-    seat = [g.ys, g.ys]
-    for pocket, s in plan:
-        xc = g.xc[pocket]
-        if prev_pocket is not None and pocket != prev_pocket:
-            ytr = min(y_back, seat[pocket] + g.DEPTH + 0.5 * a.step + 7.0)
-            w('G1 Y%.1f F%d' % (ytr, a.travel))
-            w('G1 X%.1f F%d' % (xc, a.travel))
-        w('G1 Y%.2f F%d ; pocket %s -> seat Y %.1f' % (s + a.rc, a.feed, 'LR'[pocket], s))
-        seat[pocket] = s
-        prev_pocket = pocket
+    first, seat = True, g.ys
+    for s, xs in plan:
+        for i, x in enumerate(xs):
+            if not first:
+                w('G1 Y%.1f F%d' % (min(y_back, seat + g.DEPTH + a.behind), a.travel))
+                w('G1 X%.1f F%d' % (x, a.travel))
+            w('G1 Y%.2f F%d ; %s -> seat Y %.1f' % (s + a.rc, a.feed, 'push at the load centre' if i == 0 else 'trim', s))
+            first = False
+        seat = s
     w('G1 Z%.2f F600' % zsafe)
     w('SET_TMC_CURRENT STEPPER=stepper_x CURRENT=%.2f' % a.run_current)
     w('SET_TMC_CURRENT STEPPER=stepper_y CURRENT=%.2f' % a.run_current)
     w('G28 X Y ; re-home: steps lost in a blocked push must not reach the tool dock')
     w('M400')
+    w('GET_POSITION ; motor positions after re-homing')
     w('RESPOND MSG="U1 Eject: done"')
     w('; ===== end of U1 Eject =====')
-    return out, plan
+    return out
 
 
 def check_block(blk, g, a):
     """Follow the moves with the nominal sweeper position and fail on anything unsafe."""
+    def bad(msg):
+        raise SystemExit('internal check failed: %s: %s' % (msg, ln))
     x = y = z = None
-    seat = [g.ys, g.ys]
-    n_push = 0
+    seat, trims, n_push = g.ys, set(), 0
     for ln in blk:
         code = ln.split(';')[0].strip()
         if not code.startswith('G1 ') or not re.search(r'[XYZ]', code):
             continue
-        nx = float(re.search(r'X(-?[\d.]+)', code).group(1)) if 'X' in code else x
-        ny = float(re.search(r'Y(-?[\d.]+)', code).group(1)) if 'Y' in code else y
-        nz = float(re.search(r'Z(-?[\d.]+)', code).group(1)) if 'Z' in code else z
+        v = {k: float(n) for k, n in re.findall(r'([XYZ])(-?\d*\.?\d+)', code)}
+        nx, ny, nz = v.get('X', x), v.get('Y', y), v.get('Z', z)
         if nx is not None and not (0.5 <= nx <= 270.5):
-            raise SystemExit('internal check failed: X off the plate: ' + ln)
+            bad('X off the plate')
         if ny is not None and not (1.0 <= ny <= 268.0):
-            raise SystemExit('internal check failed: Y off the plate: ' + ln)
+            bad('Y off the plate')
         if nz is not None and nz < a.zpush - 1e-6:
-            raise SystemExit('internal check failed: Z below the push height: ' + ln)
+            bad('Z below the push height')
         known = None not in (x, y, z, nx, ny, nz)
-        moved_xy = known and (abs(nx - x) > 1e-6 or abs(ny - y) > 1e-6)
-        if known and moved_xy and max(z, nz) <= g.ph + 1e-6:
-            # the nozzle is at push height: it may only be behind the pockets or inside a V
-            if abs(nx - x) > 1e-6:
-                if abs(ny - y) > 1e-6:
-                    raise SystemExit('internal check failed: diagonal move at push height: ' + ln)
-                if y < max(seat) + g.DEPTH + 3.0:
-                    raise SystemExit('internal check failed: sideways move too close to a pocket: ' + ln)
-            else:
-                i = min((0, 1), key=lambda k: abs(g.xc[k] - nx))
-                if abs(g.xc[i] - nx) > 0.01:
-                    raise SystemExit('internal check failed: push not in line with a pocket: ' + ln)
-                if ny < seat[i] + a.rc - 1e-6:
-                    adv = seat[i] - (ny - a.rc)
-                    if adv > 2 * a.step + 1e-6:
-                        raise SystemExit('internal check failed: push longer than two steps: ' + ln)
-                    seat[i] = ny - a.rc
-                    n_push += 1
-                    if abs(seat[0] - seat[1]) > a.step + 1e-6:
-                        raise SystemExit('internal check failed: pockets more than one step apart: ' + ln)
-        elif known and moved_xy and min(z, nz) < g.bh + 0.5:
-            # travelling below the blade top is only allowed above/behind the pockets (the drip pass)
+        mx, my = known and abs(nx - x) > 1e-6, known and abs(ny - y) > 1e-6
+        if (mx or my) and max(z, nz) <= g.ph + 1e-6:
+            if mx and my:
+                bad('diagonal move at push height')
+            if mx and y < seat + g.DEPTH + 4.0:
+                bad('sideways move too close to the rail')
+            if my and ny < y:
+                trim = min(abs(nx - c) for c in g.xc) < 0.06
+                if not trim and not (g.free[0] - 0.06 <= nx <= g.free[1] + 0.06):
+                    bad('push neither on the free rail nor in a pocket')
+                s = ny - a.rc
+                if s < seat - a.step - 0.01:
+                    bad('push longer than one step')
+                if s < seat - 0.01:
+                    if n_push and len(trims) != 2:
+                        bad('next step started before both ends were trimmed')
+                    seat, trims = s, set()
+                if trim:
+                    trims.add(round(nx))
+                n_push += 1
+        elif (mx or my) and min(z, nz) < g.bh + 0.5:
             if min(y, ny) < g.ys - 1.0 or min(z, nz) < g.ph + 0.5 - 1e-6:
-                raise SystemExit('internal check failed: low travel outside the pocket zone: ' + ln)
+                bad('low travel outside the pocket zone')
         x, y, z = nx, ny, nz
-    if abs(seat[0] - seat[1]) > 1e-6 or abs(seat[0] - (a.yend - a.rc)) > 1e-6:
-        raise SystemExit('internal check failed: the walk does not end with both pockets at the front')
+    if abs(seat - (a.yend - a.rc)) > 0.01 or len(trims) != 2:
+        raise SystemExit('internal check failed: the walk does not end square at the front')
     return n_push
 
 
@@ -334,7 +376,11 @@ def cmd_post(a):
         ysl = g.yb + a.start_line_gap
         lines[idx[0]] = 'G0 X85 Y%.2f Z2 F18000 ; U1 Eject: start line moved against the blade' % ysl
         note = 'start line: moved from Y 1 to Y %.2f (X 85-185), against the blade back' % ysl
-    blk, plan = block(a, g, tool, zmax)
+    loads, sw_g = find_loads(lines, sw[0], end_idx)
+    if not loads or sw_g <= 0:
+        raise SystemExit('ERROR: could not read the parts from the extrusion moves.')
+    plan = walk_plan(g, a, loads, sw_g)
+    blk = block(a, g, tool, zmax, plan)
     n_push = check_block(blk, g, a)
     out = lines[:end_idx] + blk + lines[end_idx:]
     dst = a.out or re.sub(r'\.gcode$', '', a.gcode) + '.eject.gcode'
@@ -343,10 +389,14 @@ def cmd_post(a):
     print('sweeper: %s' % sw[0])
     for n, b in parts.items():
         print('part: %s X %.1f-%.1f Y %.1f-%.1f' % (n, b[0], b[2], b[1], b[3]))
+    print('sweeper %.1f g, %d separate bodies, %.1f g:' % (sw_g, len(loads), sum(b['g'] for b in loads)))
+    for b in loads[:12]:
+        print('  %.1f g, X %.0f-%.0f, Y %.0f-%.0f' % (b['g'], b['x0'], b['x1'], b['y0'], b['y1']))
+    print('push line (load centre): X %.1f to %.1f' % (min(p[1][0] for p in plan), max(p[1][0] for p in plan)))
     print(note)
     print('active tool at the end: T%d, top Z %.2f' % (tool, zmax))
-    print('walk: %d pushes of up to %.0f mm, blade front ends at Y %.1f (%.1f mm beyond the nozzle)' % (
-        n_push, 2 * a.step, a.yend - a.rc - g.reach, g.reach))
+    print('walk: %d steps of %.0f mm, %d pushes, blade front ends at Y %.1f (%.1f mm beyond the nozzle)' % (
+        len(plan), a.step, n_push, a.yend - a.rc - g.reach, g.reach))
     print('eject block: %d lines before PRINT_END (line %d), moves checked -> %s' % (len(blk), end_idx + 1, dst))
     return 0
 
@@ -369,10 +419,10 @@ def main(argv=None):
     p.add_argument('--travel', type=int, default=6000, help='travel speed between the pockets, mm/min')
     p.add_argument('--accel', type=int, default=1000)
     p.add_argument('--zpush', type=float, default=0.6, help='nozzle height while pushing, mm')
-    p.add_argument('--step', type=float, default=8.0, help='walk step, mm (one pocket leads by this much)')
+    p.add_argument('--step', type=float, default=8.0, help='walk step, mm')
     p.add_argument('--rc', type=float, default=1.0, help='nozzle centre to seat distance when seated, mm')
     p.add_argument('--yend', type=float, default=1.5, help='front limit of the nozzle, mm')
-    p.add_argument('--behind', type=float, default=6.0, help='free distance behind the pockets at the start, mm')
+    p.add_argument('--behind', type=float, default=13.0, help='free distance behind the pockets when crossing, mm')
     p.add_argument('--retract', type=float, default=8.0, help='extra retraction before cooling, mm')
     p.add_argument('--start-line-gap', type=float, default=0.7, help='start line centre behind the blade back, mm')
     p.add_argument('--keep-start-line', action='store_true', help='do not move the start line')

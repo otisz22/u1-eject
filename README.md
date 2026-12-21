@@ -13,8 +13,22 @@ PLA usually lets go of a textured PEI plate once the plate is cool. If the print
 
 Pushing parts off with the toolhead is a known method on other printers (see Prior art). Two things are different here:
 
-1. **The nozzle does not push the parts.** Every plate carries its own printed sweeper behind the parts. The nozzle only touches the sweeper's 2 mm tall pockets, and the 5 mm tall blade runs about 5 cm in front of the nozzle.
-2. **The sweeper is walked, not shoved.** A bar pushed at one point turns as soon as the load is uneven. The sweeper has two V-shaped pockets, 160 mm apart. The nozzle pushes the left and the right one in turn, 8 mm per step. The V stops it from slipping sideways, and by geometry the blade can tilt by about 3 degrees at most while the nozzle stays seated.
+1. **The nozzle does not push the parts.** Every plate carries its own printed sweeper behind the parts. The nozzle only touches the sweeper's 2 mm tall rear rail, and the 5 mm tall blade runs about 5 cm in front of the nozzle.
+2. **The sweeper is walked, not shoved.** Each 8 mm step has three pushes: one on the rear rail, in line with the friction centre of the sweeper and the parts it has collected so far (worked out from the G-code), then one at each end pocket to the same Y. The end pushes keep it square and stop it drifting sideways.
+
+### Why three pushes
+
+A bar pushed at one fixed point turns as soon as the load is off-centre. The first design here pushed two end pockets in turn, and a friction model (`sim/`) showed its flaw before it was printed: it see-saws around a heavy part in the middle. Largest turn of the sweeper in the model:
+
+| Load | Two pockets in turn (first design) | Push at load centre + trims (current) |
+|---|---|---|
+| Test plate, 5 g of parts | 3.2° | 1.0° |
+| Test plate, 10x the resistance | 40° | 6° |
+| 400 random plates, 5-200 g, median | 11.5° | 2.1° |
+
+The first two rows replay the moves of the generated G-code in the model; the third row comes from `sim/sweep_sim.py`.
+
+The current design cleared 371 of the 400 random plates in the model, with the part weights known to ±20 %. Its weak spot is a single part that sticks far harder than the others. This is a comparison of designs, not a proof: real adhesion is not modelled.
 
 ## What happens at the end of a print
 
@@ -22,16 +36,16 @@ Pushing parts off with the toolhead is a known method on other printers (see Pri
 
 1. Retract, heaters off, both fans on, wait until the bed is at 35 °C and the nozzle at 50 °C.
 2. Lower the X/Y motor current to 0.5 A. The U1's own homing uses 0.65 A (read from the printer's configuration), so a jammed part should make the motors skip rather than strain the toolhead.
-3. Walk the sweeper to the front edge in 32 pushes. The blade ends about 5 cm beyond the nozzle, past the edge of the plate.
-4. Restore the current and re-home X/Y, so lost steps cannot carry over to the tool dock.
+3. Walk the sweeper to the front edge in 31 steps. The blade ends about 5 cm beyond the nozzle, past the edge of the plate.
+4. Restore the current and re-home X/Y, so lost steps cannot carry over to the tool dock. The motor positions are reported before the push and after re-homing.
 
 The script also moves the printer's start line from the front edge to the back of the blade, so it should leave with the sweeper instead of piling up print after print.
 
 ## Safety checks in the script
 
-It refuses to write a file if the sweeper is not exactly where it is expected, if a part lies outside the swept area, or if the file already has an eject block. It then follows its own moves and stops if any of them leaves the plate, goes below the push height, or moves sideways too close to a pocket.
+It refuses to write a file if the sweeper is not exactly where it is expected, if a part lies outside the swept area, or if the file already has an eject block. It then follows its own moves and stops if any of them leaves the plate, goes below the push height, or moves sideways too close to the rail.
 
-`u1_loop.py` starts another cycle only if the last print reached `complete` **and** the eject block reported that it finished. On a pause, error or timeout it stops and leaves the printer alone. It cannot see whether the plate is really empty; that check is left to the printer's own clean-bed detection at the start of each print.
+`u1_loop.py` starts another cycle only if the last print reached `complete` **and** the eject block reported that it finished **and** the motor positions before and after the push agree within 1 mm; a larger shift means the push was blocked. It can take several files in turn. On a pause, error or timeout it stops and leaves the printer alone. It cannot see whether the plate is really empty; that check is left to the printer's own clean-bed detection at the start of each print.
 
 ## Numbers so far
 
@@ -40,8 +54,9 @@ It refuses to write a file if the sweeper is not exactly where it is expected, i
 | Bed cooling 65 → 40 °C, no fan | 11 min 4 s | measured on one U1, `data/2026-12-21_bed_cooldown_no_fan.csv` |
 | Bed cooling 65 → 35 °C, no fan | 15 min 6 s | same log |
 | Bed cooling 65 → 30 °C, no fan | 22 min 29 s | same log |
-| Sweeper filament per plate | 7.0 g | sliced file, Snapmaker Orca 2.4.1 |
-| Test plate | 25 min, 12.3 g | sliced file |
+| Sweeper filament per plate | 8.1 g | sliced file, Snapmaker Orca 2.4.1 |
+| Test plate | 28 min, 13.4 g | sliced file |
+| Sweep | about 4.5 min | calculated from the moves |
 | Room for parts | 220 x 190 mm | geometry |
 
 Times count from the end of the print (20:10:31). The log itself starts 3 min 40 s later, at 53 °C.
@@ -49,9 +64,10 @@ Times count from the end of the print (20:10:31). The log itself starts 3 min 40
 ## Open questions for the first runs
 
 - Do the parts release at 35 °C, and how much faster is cooling with the fans?
-- Does the nozzle reach far enough below the toolhead to seat in a 2 mm tall pocket?
+- Does the nozzle reach far enough below the toolhead to push a 2 mm tall rail, and does the toolhead body stay behind the blade?
 - Do parts and sweeper clear the front edge and land in the box?
 - Does the printer's own print monitoring interrupt the sweep?
+- Does the printer's clean-bed check stop the next print if a part is left behind?
 - How many cycles in a row end cleanly?
 
 ## Usage
@@ -70,7 +86,7 @@ python3 u1_eject.py post plate.gcode -o plate_eject.gcode
 python3 u1_loop.py --file plate_eject.gcode --cycles 3 --out runs --printer http://PRINTER_IP:7125
 ```
 
-Python 3, standard library only.
+Python 3, standard library only (except `sim/`).
 
 | File | What it is |
 |---|---|
@@ -78,6 +94,7 @@ Python 3, standard library only.
 | `u1_loop.py` | Repeats a print through Moonraker while every cycle ends cleanly |
 | `models/U1_eject_sweeper.stl` | The sweeper |
 | `models/U1_eject_test_parts.stl`, `models/make_test_parts.py` | Five test shapes: cube, tall cylinder, flat disc, small block, long thin bar |
+| `sim/` | Friction model used to compare sweeper designs (numpy, C compiler) |
 | `data/` | Measurements |
 
 ## Limitations
@@ -85,7 +102,7 @@ Python 3, standard library only.
 - Designed for one machine: a Snapmaker U1 with the textured PEI plate, PLA, and G-code from Snapmaker Orca 2.4.1.
 - The front door must be open and the space in front of the bed clear. A part that falls inside the machine could block the bed.
 - Parts that stay stuck when cold will not be forced off.
-- Each plate spends 7 g of filament on the sweeper, so it only pays off for repeated or overnight jobs.
+- Each plate spends 8 g of filament on the sweeper, so it only pays off for repeated or overnight jobs.
 
 ## Safety
 
@@ -93,7 +110,7 @@ This G-code moves a real machine with parts loose on the plate. Stay at the prin
 
 ## Prior art
 
-Clearing a cooled plate with the toolhead is established on other printers, for example 3DQue AutoFarm and FarmLoop, and SimplyPrint describes a G-code push-off for the U1's type of bed. This project adds a printed, self-centring sweeper that is walked forward on two pockets, and safety checks written for the U1.
+Clearing a cooled plate with the toolhead is established on other printers, for example 3DQue AutoFarm and FarmLoop, and SimplyPrint describes a G-code push-off for the U1's type of bed. This project adds a printed sweeper that is pushed at the load centre and trimmed square at every step, and safety checks written for the U1.
 
 Related project by the same author: [u1-towerless](https://github.com/otisz22/u1-towerless), measurements of the prime tower's cost on the U1.
 

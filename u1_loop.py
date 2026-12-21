@@ -1,26 +1,47 @@
 #!/usr/bin/env python3
 """
-U1 Loop: run the same ejecting G-code again and again on a Snapmaker U1 (Moonraker), only while
+U1 Loop: print ejecting G-code files one after the other on a Snapmaker U1 (Moonraker), only while
 every cycle ends cleanly.
 
-A new cycle starts only if the previous print reached "complete" AND its eject block reported
-"U1 Eject: done" in the printer console. Anything else (paused, error, cancelled, missing eject
-message, timeout) stops the loop and leaves the printer alone. The printer's own start-of-print
-checks (build plate presence and the camera's clean-bed check) are the last gate before every
-new print. If the printer refreshes its camera snapshot (camera/monitor.jpg), the new frame is saved;
-it does not do that on every print.
+A new print starts only if the last one reached "complete", its eject block reported
+"U1 Eject: done", and the X/Y motor positions from before and after the push agree after re-homing
+(the push was not blocked). Anything else - pause, error, cancel, timeout, missing or odd data -
+stops the loop and leaves the printer alone. The printer's own clean-bed check at the start of every
+print is the last gate. Each cycle's bed cooling time and result are saved.
 
-  python3 u1_loop.py --file NAME.gcode --cycles 3 --out DIR --printer http://PRINTER_IP:7125
+  python3 u1_loop.py --file A.gcode [--file B.gcode ...] --cycles 3 --out DIR --printer http://PRINTER_IP:7125
+With several files, the loop takes them in turn.
 """
-import argparse, json, os, sys, time, urllib.request
+import argparse, json, os, re, sys, time, urllib.request
+
+STEP_MM = 40.0 / (200 * 64)      # U1 X/Y: rotation distance / (full steps * microsteps)
+
+
+def lost_steps(messages):
+    """X and Y shift in mm between the last two GET_POSITION reports, or None if they are missing."""
+    rep = []
+    for m in messages:
+        v = {}
+        for name in ('mcu', 'stepper'):
+            q = re.search(r'(?<![a-z])%s: stepper_x:(-?[\d.]+) stepper_y:(-?[\d.]+)' % name, m)
+            if q:
+                v[name] = (float(q.group(1)), float(q.group(2)))
+        if len(v) == 2:
+            rep.append([v['mcu'][i] * STEP_MM - v['stepper'][i] for i in (0, 1)])
+    if len(rep) < 2:
+        return None
+    a, b = [rep[-1][i] - rep[-2][i] for i in (0, 1)]
+    return (a + b) / 2.0, (a - b) / 2.0          # CoreXY: a = x + y, b = x - y
+
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--file', required=True, help='G-code file name on the printer')
+    ap.add_argument('--file', required=True, action='append', help='G-code file name on the printer (repeatable)')
     ap.add_argument('--cycles', type=int, default=3)
     ap.add_argument('--out', required=True)
     ap.add_argument('--printer', default=os.environ.get('U1_PRINTER', 'http://127.0.0.1:7125'))
     ap.add_argument('--max-hours', type=float, default=3.0, help='longest allowed time for one cycle')
+    ap.add_argument('--max-shift', type=float, default=1.0, help='largest allowed X/Y shift after the push, mm')
     ap.add_argument('--first-running', action='store_true', help='cycle 1 was already started by hand')
     a = ap.parse_args()
     U = a.printer
@@ -63,23 +84,29 @@ def main():
 
     grab_cam('before')
     for c in range(1, a.cycles + 1):
+        name = a.file[(c - 1) % len(a.file)]
         st, fn, bed = state()
         if not (c == 1 and a.first_running):
             if st not in ('complete', 'standby', 'cancelled'):
                 log('STOP: printer is %s, not idle - cycle %d not started' % (st, c)); return 1
             t_start = time.time()
-            post('/printer/print/start?filename=%s' % urllib.request.quote(a.file))
-            log('cycle %d: started %s (bed %.1f C)' % (c, a.file, bed))
+            post('/printer/print/start?filename=%s' % urllib.request.quote(name))
+            log('cycle %d: started %s (bed %.1f C)' % (c, name, bed))
         else:
             t_start = time.time() - 60
             log('cycle 1: already running, watching')
-        seen = False
+        seen, hot, cool = False, None, None
         while True:
             time.sleep(10)
             try:
                 st, fn, bed = state()
             except Exception as e:
                 log('read error %r' % e); continue
+            if st == 'printing' and seen:
+                if bed >= 60:
+                    hot, cool = time.time(), None
+                elif hot and cool is None and bed <= 35:
+                    cool = time.time() - hot
             if st == 'printing':
                 if not seen:
                     log('cycle %d: printing' % c)
@@ -97,12 +124,18 @@ def main():
         dur = time.time() - t_start
         msgs = console_since(t_start)
         done = any('U1 Eject: done' in m.get('message', '') for m in msgs)
+        shift = lost_steps([m.get('message', '') for m in msgs])
         errs = [m['message'] for m in msgs if m.get('type') == 'response' and ('!!' in m['message'] or 'rror' in m['message'])]
-        log('cycle %d: %s after %.1f min, eject done=%s, bed %.1f C' % (c, st, dur / 60, done, bed))
+        log('cycle %d: %s after %.1f min, eject done=%s, bed %.1f C, cooling 60-35 C: %s, shift after push: %s' % (
+            c, st, dur / 60, done, bed, '%.1f min' % (cool / 60) if cool else 'not seen',
+            'X %.2f Y %.2f mm' % shift if shift else 'no data'))
         for e in errs[:5]:
             log('  console: %s' % e[:200])
-        json.dump(dict(cycle=c, state=st, minutes=round(dur / 60, 1), eject_done=done, errors=errs[:20]),
+        json.dump(dict(cycle=c, file=name, state=st, minutes=round(dur / 60, 1), eject_done=done,
+                       cooling_60_35_s=round(cool) if cool else None, shift_xy_mm=shift, errors=errs[:20]),
                   open(os.path.join(a.out, 'cycle_%02d.json' % c), 'w'), indent=1)
+        if done and (shift is None or max(abs(shift[0]), abs(shift[1])) > a.max_shift):
+            log('STOP: the push was blocked or could not be checked - look at the plate.'); return 1
         if st != 'complete' or not done:
             log('STOP: cycle %d did not end cleanly - no new print is started.' % c); return 1
         grab_cam('after%02d' % c)
