@@ -13,7 +13,7 @@ PLA usually lets go of a textured PEI plate once the plate is cool. If the print
 
 Pushing parts off with the toolhead is a known method on other printers (see Prior art). Two things are different here:
 
-1. **The nozzle does not push the parts.** Every plate carries its own printed sweeper behind the parts. The nozzle only touches the sweeper's 2 mm tall rear rail, and the 5 mm tall blade runs about 5 cm in front of the nozzle.
+1. **The nozzle does not push the parts.** Every plate carries its own printed sweeper behind the parts. The nozzle only touches the sweeper's 2 mm tall rear rail, and the 5 mm tall blade runs about 5 cm in front of the nozzle. The housing of the U1's carriage reaches further forward, about 6.6 cm, so parts taller than about 8 mm should be met by the housing first and lower ones by the blade (see [carriage geometry](docs/carriage_geometry.md)).
 2. **The sweeper is walked, not shoved.** Each 8 mm step has three pushes: one on the rear rail, in line with the friction centre of the sweeper and the parts it has collected so far (worked out from the G-code), then one at each end pocket to the same Y. The end pushes keep it square and stop it drifting sideways.
 
 ### Why three pushes
@@ -25,8 +25,6 @@ A bar pushed at one fixed point turns as soon as the load is off-centre. The fir
 | Test plate, 5 g of parts | 3.2° | 1.0° |
 | Test plate, 10x the resistance | 40° | 6° |
 | 400 random plates, 5-200 g, median | 11.5° | 2.1° |
-
-The first two rows replay the moves of the generated G-code in the model; the third row comes from `sim/sweep_sim.py`.
 
 The current design cleared 371 of the 400 random plates in the model, with the part weights known to ±20 %. Its weak spot is a single part that sticks far harder than the others. This is a comparison of designs, not a proof: real adhesion is not modelled.
 
@@ -40,6 +38,19 @@ The current design cleared 371 of the 400 random plates in the model, with the p
 4. Restore the current and re-home X/Y, so lost steps cannot carry over to the tool dock. The motor positions are reported before the push and after re-homing.
 
 The script also moves the printer's start line from the front edge to the back of the blade, so it should leave with the sweeper instead of piling up print after print.
+
+## Next step: a blade that stays on the carriage (not yet printed)
+
+![Slide-on blade on a simplified carriage housing](docs/carriage_blade.png)
+
+Printing a sweeper with every plate costs filament and time. `models/U1_carriage_blade.stl` is a first design for a reusable one: a U-shaped blade that slides onto the lower front of the carriage housing from the door side. Two arms grip the sides and small lips hook under the bevelled lower edges, so it needs no glue or screws. The housing is not a toolhead, so the blade never goes into a dock.
+
+- It is designed to leave the fan opening and the air outlet free, and not to hang below the original housing.
+- It makes the carriage 2.8 mm longer at the front and 2.2 mm wider on each side.
+- It prints standing on its lower edge without supports; planned for PLA, 4 walls, 40 % infill, about 20 g.
+- Checked so far: the CAD model against the published duct model, which it touches only at the two grip points.
+- **Not checked: the room between the carriage and the door or frame.** The U1 homes by running into its end stops. If the blade touches something first, the zero position is wrong. With the power off, move the carriage by hand to the front with the door closed, and to both sides, before the printer is allowed to move.
+- `u1_eject.py` does not support it yet. Parts lower than about 4 mm may pass under it.
 
 ## Safety checks in the script
 
@@ -58,13 +69,15 @@ It refuses to write a file if the sweeper is not exactly where it is expected, i
 | Test plate | 28 min, 13.4 g | sliced file |
 | Sweep | about 4.5 min | calculated from the moves |
 | Room for parts | 220 x 190 mm | geometry |
+| Nozzle to front of the carriage housing | 66 mm | published models, `docs/carriage_geometry.md` |
 
 Times count from the end of the print (20:10:31). The log itself starts 3 min 40 s later, at 53 °C.
 
 ## Open questions for the first runs
 
 - Do the parts release at 35 °C, and how much faster is cooling with the fans?
-- Does the nozzle reach far enough below the toolhead to push a 2 mm tall rail, and does the toolhead body stay behind the blade?
+- Does the housing clear the sweeper? By the [published dimensions](docs/carriage_geometry.md) there is only about 0.7 mm to spare.
+- What happens to tall parts that the carriage housing pushes directly? The friction model does not include this.
 - Do parts and sweeper clear the front edge and land in the box?
 - Does the printer's own print monitoring interrupt the sweep?
 - Does the printer's clean-bed check stop the next print if a part is left behind?
@@ -94,6 +107,8 @@ Python 3, standard library only (except `sim/`).
 | `u1_loop.py` | Repeats a print through Moonraker while every cycle ends cleanly |
 | `models/U1_eject_sweeper.stl` | The sweeper |
 | `models/U1_eject_test_parts.stl`, `models/make_test_parts.py` | Five test shapes: cube, tall cylinder, flat disc, small block, long thin bar |
+| `models/U1_carriage_blade.stl` | Slide-on blade for the carriage; design only, not yet printed |
+| `docs/carriage_geometry.md` | Dimensions of the U1 carriage housing, with sources |
 | `sim/` | Friction model used to compare sweeper designs (numpy, C compiler) |
 | `data/` | Measurements |
 
