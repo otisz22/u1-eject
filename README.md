@@ -41,18 +41,20 @@ The current design cleared 371 of the 400 random plates in the model, with the p
 
 The script also moves the printer's start line from the front edge to the back of the blade, so it should leave with the sweeper instead of piling up print after print.
 
-## Next step: a blade that stays on the carriage (not yet printed)
+## Shelved option: a blade that stays on the carriage
 
 ![Slide-on blade on a simplified carriage housing](docs/carriage_blade.png)
 
-Printing a sweeper with every plate costs filament and time. `models/U1_carriage_blade.stl` is a first design for a reusable one: a U-shaped blade that slides onto the lower front of the carriage housing from the door side. Two arms grip the sides and small lips hook under the bevelled lower edges, so it needs no glue or screws. The housing is not a toolhead, so the blade never goes into a dock.
+`models/U1_carriage_blade.stl` is a U-shaped blade that slides onto the lower front of the carriage housing, without glue or screws. **It has not been printed, and it is not part of the current plan**, because it adds little:
 
-- It is designed to leave the fan opening and the air outlet free, and not to hang below the original housing.
-- It makes the carriage 2.8 mm longer at the front and 2.2 mm wider on each side.
-- It prints standing on its lower edge without supports; planned for PLA, 4 walls, 40 % infill, about 20 g.
-- Checked so far: the CAD model against the published duct model, which it touches only at the two grip points.
-- **Not checked: the room between the carriage and the door or frame.** The U1 homes by running into its end stops. If the blade touches something first, the zero position is wrong. With the power off, move the carriage by hand to the front with the door closed, and to both sides, before the printer is allowed to move.
-- `u1_eject.py` does not support it yet. Parts lower than about 4 mm may pass under it.
+- It is hardly wider than the housing itself (60 mm instead of 55 mm; the printed sweeper is 230 mm), and it does not add pushing force, which is set by the motor current.
+- Parts taller than about 10 mm can probably be pushed off by the bare housing, with nothing added.
+- Parts lower than about 4 mm may pass under it, just as they pass under the housing.
+- That leaves parts of roughly 4 to 10 mm. The housing curves inwards at the bottom and would press those down rather than forward; the blade gives them an upright face.
+
+These limits are estimates from the [published dimensions](docs/carriage_geometry.md), not test results. The design stays here in case tests show that this gap matters.
+
+If you try it anyway: it makes the carriage 2.8 mm longer at the front and 2.2 mm wider on each side, and the room to the door and frame has not been checked. The U1 homes by running into its end stops, so if the blade touches something first, the zero position is wrong. With the power off, move the carriage by hand to the front with the door closed, and to both sides, before the printer is allowed to move. `u1_eject.py` does not support it.
 
 ## Safety checks in the script
 
@@ -79,6 +81,7 @@ Times count from the end of the print (20:10:31). The log itself starts 3 min 40
 
 - Do the parts release at 35 °C, and how much faster is cooling with the fans?
 - Does the housing clear the sweeper? By the [published dimensions](docs/carriage_geometry.md) there is only about 0.7 mm to spare.
+- Can the bare carriage housing clear parts taller than about 10 mm, with no sweeper at all?
 - What happens to tall parts that the carriage housing pushes directly? The friction model does not include this.
 - Do parts and sweeper clear the front edge and land in the box?
 - Does the printer's own print monitoring interrupt the sweep?
@@ -109,7 +112,7 @@ Python 3, standard library only (except `sim/`).
 | `u1_loop.py` | Repeats a print through Moonraker while every cycle ends cleanly |
 | `models/U1_eject_sweeper.stl` | The sweeper |
 | `models/U1_eject_test_parts.stl`, `models/make_test_parts.py` | Five test shapes: cube, tall cylinder, flat disc, small block, long thin bar |
-| `models/U1_carriage_blade.stl` | Slide-on blade for the carriage; design only, not yet printed |
+| `models/U1_carriage_blade.stl` | Slide-on blade for the carriage; shelved design, not printed |
 | `docs/carriage_geometry.md` | Dimensions of the U1 carriage housing, with sources |
 | `sim/` | Friction model used to compare sweeper designs (numpy, C compiler) |
 | `data/` | Measurements |
