@@ -5,88 +5,76 @@ A printed sweeper, a G-code post-processor and a guarded print loop. No extra ha
 
 ![Sweeper and test parts on the plate](docs/plate_layout.png)
 
-> **Status, 21 December 2026: not yet run on the machine.** The sweeper is designed, the test plate is sliced and every move in the eject block has been checked in software. The first supervised run is planned for 22 December. Until results are posted here, treat this as an untested prototype and do not leave it unattended.
+> **Status, 22 December 2026.** Tested on one U1 for a day. With sweeper v4 the printer cleared its plate by itself in 5 of 6 runs, and four times the next print then started with nobody at the machine. In the sixth run two flat parts stayed on the plate, and the printer's own clean-bed check stopped the next print. Version 5 (two more clearing stages and a photo check of the plate) went on the machine the same evening; its results will be added here. Still a prototype: see [Limitations](#limitations).
 
 ## The idea
 
-PLA usually lets go of a textured PEI plate once the plate is cool. If the printer waits for that and then pushes everything off the front edge, the plate is free for the next job.
+PLA lets go of a textured PEI plate once the plate is cold. If the printer waits for that and then pushes everything off the front edge, the plate is free for the next job.
 
-Pushing parts off with the toolhead is a known method on other printers (see Prior art). Two things are different here:
+Pushing parts off with the toolhead is a known method on other printers (see Prior art). What is different here:
 
-1. **The nozzle does not push the parts.** Every plate carries its own printed sweeper behind the parts. The nozzle only touches the sweeper's 2 mm tall rear rail, and the 5 mm tall blade runs about 5 cm in front of the nozzle. The housing of the U1's carriage reaches further forward, about 6.6 cm, so parts taller than about 8 mm should be met by the housing first and lower ones by the blade (see [carriage geometry](docs/carriage_geometry.md)).
-2. **The sweeper is walked, not shoved.** Each 8 mm step has three pushes: one on the rear rail, in line with the friction centre of the sweeper and the parts it has collected so far (worked out from the G-code), then one at each end pocket to the same Y. The end pushes keep it square and stop it drifting sideways.
-
-### Why three pushes
-
-A bar pushed at one fixed point turns as soon as the load is off-centre. The first design here pushed two end pockets in turn, and a friction model (`sim/`) showed its flaw before it was printed: it see-saws around a heavy part in the middle. Largest turn of the sweeper in the model:
-
-| Load | Two pockets in turn (first design) | Push at load centre + trims (current) |
-|---|---|---|
-| Test plate, 5 g of parts | 3.2° | 1.0° |
-| Test plate, 10x the resistance | 40° | 6° |
-| 400 random plates, 5-200 g, median | 11.5° | 2.1° |
-
-The first two rows replay the moves of the generated G-code in the model; the third row comes from `sim/sweep_sim.py`.
-
-The current design cleared 371 of the 400 random plates in the model, with the part weights known to ±20 %. Its weak spot is a single part that sticks far harder than the others. This is a comparison of designs, not a proof: real adhesion is not modelled.
+1. **The nozzle does not push the print.** Every plate carries its own printed sweeper behind the parts: a 214 mm wide blade with wings at both ends. One sweep takes everything on the plate at once.
+2. **The carriage housing guides the sweeper.** The head comes down between four guide posts, so the 55 mm wide housing keeps the sweeper square. Its sloping lower front edge pushes two printed stops behind the blade.
+3. **Low force.** While pushing, the X/Y motor current is 0.5 A instead of 1.2 A. The U1's own homing runs into its end stops at 0.65 A, so a part that is stuck makes the motors skip instead of loading the toolhead.
+4. **Nothing is started blind.** The motor positions are reported before and after every push, the plate is photographed, and the printer's own clean-bed check stays on as the last gate.
 
 ## What happens at the end of a print
 
 `u1_eject.py post` inserts a block right before the stock `PRINT_END`:
 
-1. Retract, heaters off, both fans on, wait until the bed is at 35 °C and the nozzle at 50 °C.
-2. Lower the X/Y motor current to 0.5 A. The U1's own homing uses 0.65 A (read from the printer's configuration), so a jammed part should make the motors skip rather than strain the toolhead.
-3. Walk the sweeper to the front edge in 31 steps. The blade ends about 5 cm beyond the nozzle, past the edge of the plate.
-4. Restore the current and re-home X/Y, so lost steps cannot carry over to the tool dock. The motor positions are reported before the push and after re-homing.
+1. Retract, heaters off, both fans on, wait until the bed is at 25 °C and the nozzle at 50 °C.
+2. Lower the head between the guide posts and push the sweeper to the front in one straight move of 263 mm. The parts fall off the front edge; three short pushes on a rear post send the sweeper after them.
+3. *(v5)* Five lanes with the carriage housing, 3 mm above the plate, across the whole width: they take anything tall that stayed behind.
+4. *(v5)* Lanes with the cold nozzle 0.6 mm above the plate at 0.30 A, 14 mm apart, only where flat parts (up to 6.5 mm tall) were printed.
+5. After every push and every lane: full motor current, re-home X/Y, report the motor positions. Lost motion shows which move was blocked, and lost steps cannot carry over to the tool dock.
+6. *(v5)* The bed moves 19 mm below the nozzle and waits three minutes. In this position the printer's camera sees the whole plate.
 
-The script also moves the printer's start line from the front edge to the back of the blade, so it should leave with the sweeper instead of piling up print after print.
+The script also moves the printer's start line from the front edge to the front of the blade, so it leaves with the sweeper instead of piling up print after print.
 
-## Shelved option: a blade that stays on the carriage
+`u1_loop3.py` runs on a computer in the same network. It starts the next file only if the print reached `complete`, the eject block reported `done`, and the photo of the plate matches a reference photo of the empty plate. Without a photo (network), it continues only if no push or lane lost motion. It only ever sends "start this file": all motion comes from the G-code file on the printer.
 
-![Slide-on blade on a simplified carriage housing](docs/carriage_blade.png)
+## Test results, 22 December 2026
 
-`models/U1_carriage_blade.stl` is a U-shaped blade that slides onto the lower front of the carriage housing, without glue or screws. **It has not been printed, and it is not part of the current plan**, because it adds little:
+One Snapmaker U1, textured PEI plate, PLA, bed 65 °C, four colours on every plate, prime tower off, door open, a box in front of the bed. Nobody was at the printer after 09:00. Six different plates of 6 to 15 parts each (`series/`).
 
-- It is hardly wider than the housing itself (60 mm instead of 55 mm; the printed sweeper is 230 mm), and it does not add pushing force, which is set by the motor current.
-- Parts taller than about 10 mm can probably be pushed off by the bare housing, with nothing added.
-- Parts lower than about 4 mm may pass under it, just as they pass under the housing.
-- That leaves parts of roughly 4 to 10 mm. The housing curves inwards at the bottom and would press those down rather than forward; the blade gives them an upright face.
+| Run | Sweeper | Plate | Print + eject | Bed 60 → 25 °C | Result |
+|---|---|---|---|---|---|
+| 1 | v3 | test plate | 46 min | (released at 35 °C) | Push stalled: 72 mm of the 263 mm were lost. The loop stopped. |
+| 2 | v4 | test plate | 46 min | 25 °C reached | Plate cleared |
+| 3 | v4 | E, letters | 60 min | 9.7 min | Plate cleared, next print started by itself |
+| 4 | v4 | A, small parts | 90 min | 9.7 min | Plate cleared, next print started by itself |
+| 5 | v4 | B, flat and thin parts | 81 min | 9.4 min | **Two of nine parts stayed**: a 60 mm disc and a 40 mm snowflake, both 2 mm thick. The printer's clean-bed check paused the next print. |
+| 6 | v4 | D, containers | 81 min | 9.0 min | Plate cleared, next print started by itself |
+| 7 | v4 | F, functional parts | 97 min | 9.7 min | Plate cleared, next print started by itself |
+| 8 | v4 | C, tall thin parts | stopped at 28 % | - | The printer's own print monitoring paused the print ("noodle"). Cause not found. No push. |
 
-These limits are estimates from the [published dimensions](docs/carriage_geometry.md), not test results. The design stays here in case tests show that this gap matters.
+Between runs 5 and 6, and after run 8, the plate was cleared from a distance with the head; see [docs/test_2026-12-22.md](docs/test_2026-12-22.md) for the full log, the photos and what each step measured.
 
-If you try it anyway: it makes the carriage 2.8 mm longer at the front and 2.2 mm wider on each side, and the room to the door and frame has not been checked. The U1 homes by running into its end stops, so if the blade touches something first, the zero position is wrong. With the power off, move the carriage by hand to the front with the door closed, and to both sides, before the printer is allowed to move. `u1_eject.py` does not support it.
+### What went wrong, and what changed
 
-## Safety checks in the script
+| Finding | Evidence | Change |
+|---|---|---|
+| Parts do not release at 35 °C | Run 1 stalled; all pushes at 25 °C went through | Release at 25 °C. With both fans the bed needs 9 to 10 minutes from 60 °C. |
+| Flat parts at the ends of the blade can be left behind | Run 5: both leftovers were 2 mm thick and stood in the rear row, near the blade ends. Most likely the long, thin blade bends and rides over them (not observed directly). | v5: blade 3.6 mm thick instead of 2.4, a second brace to each blade end, and the low nozzle lanes |
+| The printer's clean-bed check has a blind spot | In its own camera position the right middle of the plate is hidden. It did catch both leftovers of run 5. | v5: photo with the bed 19 mm below the nozzle, where the whole plate is in view, compared with a photo of the empty plate |
+| The pushes ran into the front end stop | Five of six pushes lost 1.6 mm in Y (one 0.8 mm). They ended at Y 1.5; single moves ending at Y 4 lose nothing. | v5: all pushes end at Y 4 |
+| The carriage housing clears a plate even without a sweeper | After run 8 a half-printed plate, strings and a jammed sweeper were cleared by five housing lanes at 0.5 A, with 0.00 mm lost on every lane | v5: the housing lanes are part of every cycle |
+| The network cannot be trusted with motion | 37 % of the status requests to the printer failed that day; a request that was repeated after a timeout made one clearing script run five times (four of them over the already empty plate) | Motion only from a G-code file that is started once; the computer only reads and starts |
+| A part can land where the head cannot reach it | One 2 mm part ended up beside the plate, at the front left corner | Open. It has to be taken out by hand. |
 
-It refuses to write a file if the sweeper is not exactly where it is expected, if a part lies outside the swept area, or if the file already has an eject block. It then follows its own moves and stops if any of them leaves the plate, goes below the push height, or moves sideways too close to the rail.
-
-`u1_loop.py` starts another cycle only if the last print reached `complete` **and** the eject block reported that it finished **and** the motor positions before and after the push agree within 1 mm; a larger shift means the push was blocked. It can take several files in turn. On a pause, error or timeout it stops and leaves the printer alone. It cannot see whether the plate is really empty; that check is left to the printer's own clean-bed detection at the start of each print.
-
-## Numbers so far
+## Numbers
 
 | | Value | Source |
 |---|---|---|
-| Bed cooling 65 → 40 °C, no fan | 11 min 4 s | measured on one U1, `data/2026-12-21_bed_cooldown_no_fan.csv` |
-| Bed cooling 65 → 35 °C, no fan | 15 min 6 s | same log |
-| Bed cooling 65 → 30 °C, no fan | 22 min 29 s | same log |
-| Sweeper filament per plate | 8.1 g | sliced file, Snapmaker Orca 2.4.1 |
-| Test plate | 28 min, 13.4 g | sliced file |
-| Sweep | about 4.5 min | calculated from the moves |
-| Room for parts | 220 x 190 mm | geometry |
+| Plates cleared completely by sweeper v4 | 5 of 6 | runs 2 to 7 above |
+| Bed cooling 60 → 25 °C, both fans on | 9.0 to 9.7 min | five runs, room about 20 °C |
+| Bed cooling 65 → 30 °C, no fan | 22 min 29 s | `data/2026-12-21_bed_cooldown_no_fan.csv` |
+| Sweeper filament per plate | 8.2 g | sliced files, Snapmaker Orca 2.4.1 |
+| Sweeper push | 263 mm in 11 s | G-code |
+| Whole eject block of v5 after cooling, plate with 9 flat parts | 15 to 20 min (estimate, not yet measured) | 22 lanes with re-homing, 3 min for the photo |
+| Room for parts | 214 x 186 mm | geometry |
+| X/Y motor current: stock / homing / pushing / low lanes | 1.2 / 0.65 / 0.5 / 0.30 A | printer configuration, G-code |
 | Nozzle to front of the carriage housing | 66 mm | published models, `docs/carriage_geometry.md` |
-
-Times count from the end of the print (20:10:31). The log itself starts 3 min 40 s later, at 53 °C.
-
-## Open questions for the first runs
-
-- Do the parts release at 35 °C, and how much faster is cooling with the fans?
-- Does the housing clear the sweeper? By the [published dimensions](docs/carriage_geometry.md) there is only about 0.7 mm to spare.
-- Can the bare carriage housing clear parts taller than about 10 mm, with no sweeper at all?
-- What happens to tall parts that the carriage housing pushes directly? The friction model does not include this.
-- Do parts and sweeper clear the front edge and land in the box?
-- Does the printer's own print monitoring interrupt the sweep?
-- Does the printer's clean-bed check stop the next print if a part is left behind?
-- How many cycles in a row end cleanly?
 
 ## Usage
 
@@ -95,42 +83,62 @@ Times count from the end of the print (20:10:31). The log itself starts 3 min 40
 python3 u1_eject.py sweeper -o sweeper.stl
 
 # 2. Slice sweeper + parts in Snapmaker Orca: prime tower, brim and skirt off, objects labelled.
-#    Keep the parts inside X 25-245, Y 3-193.
+#    Keep the parts inside X 28-242, Y 3-189.
 
-# 3. Add the eject block to the sliced file.
+# 3. Add the eject block to the sliced file. It refuses to write a file it cannot vouch for.
 python3 u1_eject.py post plate.gcode -o plate_eject.gcode
 
-# 4. After supervised single runs have worked: repeat it.
-python3 u1_loop.py --file plate_eject.gcode --cycles 3 --out runs --printer http://PRINTER_IP:7125
+# 4. Upload the file. Take the reference picture of the EMPTY plate: gcode/U1_photo_ref.gcode moves to the
+#    photo position, then save the camera picture. gcode/U1_park.gcode puts the bed where a finished print leaves it.
+python3 upload.py http://PRINTER_IP:7125 plate_eject.gcode gcode/U1_photo_ref.gcode gcode/U1_park.gcode
+python3 run_once.py http://PRINTER_IP:7125 U1_photo_ref.gcode empty_plate.jpg
+python3 run_once.py http://PRINTER_IP:7125 U1_park.gcode
+
+# 5. After supervised single runs have worked: let it repeat.
+python3 u1_loop3.py --file plate_eject.gcode --ref empty_plate.jpg --hours 24 --out runs --printer http://PRINTER_IP:7125
 ```
 
-Python 3, standard library only (except `sim/`).
+Python 3. The scripts for the printer use the standard library only; `plate_check.py` needs Pillow and numpy, `sim/` needs numpy and a C compiler.
 
 | File | What it is |
 |---|---|
-| `u1_eject.py` | Sweeper generator and G-code post-processor |
-| `u1_loop.py` | Repeats a print through Moonraker while every cycle ends cleanly |
-| `models/U1_eject_sweeper.stl` | The sweeper |
-| `models/U1_eject_test_parts.stl`, `models/make_test_parts.py` | Five test shapes: cube, tall cylinder, flat disc, small block, long thin bar |
-| `models/U1_carriage_blade.stl` | Slide-on blade for the carriage; shelved design, not printed |
+| `u1_eject.py` | Sweeper generator and G-code post-processor, v5 |
+| `u1_loop3.py`, `plate_check.py` | Print loop for v5 files, and its comparison of the plate photo with the reference |
+| `upload.py`, `run_once.py` | Upload with read-back check; start a file exactly once and watch it |
+| `gcode/` | Two small jobs: move to the photo position, park the bed |
+| `models/U1_eject_sweeper_v5.stl` | The sweeper, v5 |
+| `v4/` | Sweeper, post-processor and loop exactly as used in runs 2 to 8 |
+| `series/` | The six test plates: part models, plate layouts and the slicing script (paths and profiles of the test machine) |
+| `docs/test_2026-12-22.md`, `docs/photos/` | Test log of 22 December with camera frames |
 | `docs/carriage_geometry.md` | Dimensions of the U1 carriage housing, with sources |
-| `sim/` | Friction model used to compare sweeper designs (numpy, C compiler) |
+| `docs/make_layout.py` | Draws the plate picture above from the sweeper STL and a sliced file |
+| `models/U1_carriage_blade.stl` | A slide-on blade for the carriage; shelved, never printed |
+| `sim/` | Friction model that was used to compare the early sweeper designs |
 | `data/` | Measurements |
+
+## Safety checks in the scripts
+
+`u1_eject.py post` refuses to write a file if the sweeper is not exactly where it is expected, if a part lies outside the swept area, or if the file already has an eject block. It then follows its own moves and stops if any of them leaves the plate, comes down anywhere but at the fixed landing points, pushes at the wrong height, or is not followed by re-homing.
+
+`u1_loop3.py` stops and leaves the printer alone on a pause, an error, a timeout, a photo that does not match, or missing data. It never sends a move.
 
 ## Limitations
 
-- Designed for one machine: a Snapmaker U1 with the textured PEI plate, PLA, and G-code from Snapmaker Orca 2.4.1.
-- The front door must be open and the space in front of the bed clear. A part that falls inside the machine could block the bed.
-- Parts that stay stuck when cold will not be forced off.
-- Each plate spends 8 g of filament on the sweeper, so it only pays off for repeated or overnight jobs.
+- Designed for and tested on one machine: a Snapmaker U1 with the textured PEI plate, PLA, and G-code from Snapmaker Orca 2.4.1. One day of testing.
+- Version 5 is new: its extra stages and the photo check have been checked in software and in single moves, not yet over many cycles.
+- The front door must be open and the space in front of the bed clear. A part can still land beside the plate, where the head cannot reach it.
+- Parts between about 3 and 6 mm tall are too low for the housing lanes and too tall to pass under the housing during the low lanes; the sweeper is the only stage that should move them well.
+- Parts that stay stuck when cold are not forced off; the loop stops.
+- Each plate spends 8 g of filament on the sweeper, and with v5 cooling plus clearing takes an estimated 25 to 30 minutes per plate, so it only pays off for repeated or overnight jobs.
+- The photo check compares with a reference picture; a change of light in the room can stop the loop without need.
 
 ## Safety
 
-This G-code moves a real machine with parts loose on the plate. Stay at the printer for the first runs, keep a hand on Stop, start with an empty bed, and use it at your own risk.
+This G-code moves a real machine with parts loose on the plate. Stay at the printer for the first runs, keep a hand on Stop, start with an empty bed, and use it at your own risk. The checks described here are meant to stop the loop when something is wrong; they do not make unattended printing safe. Have someone qualified look at the setup before you leave it alone.
 
 ## Prior art
 
-Clearing a cooled plate with the toolhead is established on other printers, for example 3DQue AutoFarm and FarmLoop, and SimplyPrint describes a G-code push-off for the U1's type of bed. This project adds a printed sweeper that is pushed at the load centre and trimmed square at every step, and safety checks written for the U1.
+Clearing a cooled plate with the toolhead is established on other printers, for example 3DQue AutoFarm and FarmLoop, and SimplyPrint describes a G-code push-off for the U1's type of bed. This project adds a printed sweeper that is guided by the U1's own carriage housing, follow-up lanes, and checks written for the U1.
 
 Related project by the same author: [u1-towerless](https://github.com/otisz22/u1-towerless), measurements of the prime tower's cost on the U1.
 
