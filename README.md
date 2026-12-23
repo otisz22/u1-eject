@@ -21,6 +21,22 @@ Pushing parts off with the toolhead is a known method on other printers (see Pri
 3. **Low force.** While pushing, the X/Y motor current is 0.5 A instead of 1.2 A. The U1's own homing runs into its end stops at 0.65 A, so a part that is stuck makes the motors skip instead of loading the toolhead.
 4. **Nothing is started blind.** The motor positions are reported before and after every push, the plate is photographed, and the printer's own clean-bed check stays on as the last gate.
 
+## How we got here
+
+Printing one plate after the other without anyone at the machine sounds simple, and it did not work the first time. The current version is the eighth. Behind it are **ten complete print-and-eject cycles** on the machine, about 13 hours of them, plus the runs that the printer or the loop stopped on the way. Most of what is in the scripts today is there because something went wrong first:
+
+| Version | What the machine taught us |
+|---|---|
+| v1, v2 | Designed on paper and in a friction model; replaced before they reached the printer |
+| v3 | Released at 35 °C: the parts still held on, and the push stalled after losing 72 mm. The plate now cools to 25 °C. |
+| v4 | Cleared 5 plates of 6, and prints followed each other unattended for the first time. Two parts, 2 mm thick, stayed at the ends of the blade. |
+| v5 | A stiffer blade and 22 extra clearing lanes. The same two thin parts stayed again, so stiffness alone was not the answer. |
+| v6 | Stopped by a pause of the printer during its only run; no result |
+| v7 | A comb-shaped blade on one half, tried against 11 thin chips: 4 stayed. No better, dropped. |
+| v8 | The blade of v5 and a rule instead of more force: no part lower than 4 mm. First cycle: everything left the plate. |
+
+Counted over all runs, every part of 4 mm or more was cleared (23 of 23), while 8 of 28 parts between 1 and 2.4 mm stayed. Between 2.4 and 4 mm nothing has been tested yet.
+
 ## What happens at the end of a print
 
 `u1_eject.py post` inserts a block right before the stock `PRINT_END`:
@@ -138,6 +154,16 @@ Python 3. The scripts for the printer use the standard library only; `plate_chec
 ## Safety
 
 This G-code moves a real machine with parts loose on the plate. Stay at the printer for the first runs, keep a hand on Stop, start with an empty bed, and use it at your own risk. The checks described here are meant to stop the loop when something is wrong; they do not make unattended printing safe. Have someone qualified look at the setup before you leave it alone.
+
+## What comes next
+
+The printed sweeper has a price: it takes the back of the plate and 8 g of filament on every print. The next project is a version without it: **a blade that snaps onto one of the four toolheads** and does the clearing itself.
+
+- **More room.** Parts now have to stay in front of the sweeper, on 214 x 186 mm of the 270 x 270 mm plate. Without it, a large share of the strip at the back can be used for printing.
+- **Less waste.** No sweeper to print, so no extra filament and print time per plate.
+- **Open questions.** Whether that toolhead can still print with the blade on, whether the blade fits the tool dock and leaves the cooling free, and how many lanes a narrower blade needs. A first [slide-on blade for the carriage](docs/carriage_geometry.md) was drawn and shelved; the new one starts from what it taught us.
+
+This is a plan. Nothing of it has been printed or tested yet.
 
 ## Prior art
 
