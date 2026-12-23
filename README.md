@@ -27,7 +27,7 @@ Pushing parts off with the toolhead is a known method on other printers (see Pri
 
 ## How we got here
 
-Printing one plate after the other without anyone at the machine sounds simple, and it did not work the first time. The current version is the eighth. Behind it are **eleven complete print-and-eject cycles** on the machine, about 14 hours of them, plus the runs that the printer or the loop stopped on the way. Most of what is in the scripts today is there because something went wrong first:
+Printing one plate after the other without anyone at the machine sounds simple, and it did not work the first time. The current version is the eighth. Behind it are **thirteen complete print-and-eject cycles** on the machine, about 17 hours of them, plus the runs that the printer or the loop stopped on the way. Most of what is in the scripts today is there because something went wrong first:
 
 | Version | What the machine taught us |
 |---|---|
@@ -37,9 +37,9 @@ Printing one plate after the other without anyone at the machine sounds simple, 
 | v5 | A stiffer blade and 22 extra clearing lanes. The same two thin parts stayed again, so stiffness alone was not the answer. |
 | v6 | Stopped by a pause of the printer during its only run; no result |
 | v7 | A comb-shaped blade on one half, tried against 11 thin chips: 4 stayed. No better, dropped. |
-| v8 | The blade of v5 and a rule instead of more force: no part lower than 4 mm. First two cycles: everything left the plate. |
+| v8 | The blade of v5 and a rule instead of more force: no part lower than 4 mm. Cycles 1 and 2: everything left the plate. The evening after them brought three new problems, see the [test log](docs/test_2026-12-23.md). |
 
-Counted over all runs, every part of 4 mm or more was cleared (32 of 32), while 8 of 28 parts between 1 and 2.4 mm stayed. Between 2.4 and 4 mm nothing has been tested yet.
+Of 55 parts 4 mm or taller, 54 left the plate with the first push. One stayed on the front edge; the camera check caught it, the printer cleared the plate again and went on by itself. Of 28 thin parts between 1 and 2.4 mm, 8 stayed. Between 2.4 and 4 mm nothing has been tested yet.
 
 ## What happens at the end of a print
 
