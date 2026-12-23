@@ -10,7 +10,7 @@ A printed sweeper, a G-code post-processor and a guarded print loop. No extra ha
 
 *Both pictures come from the printer's own camera, 23 December, first cycle of v8. Nobody was at the machine.*
 
-> **Status, 23 December 2026.** Prototype, tested on one U1. On 22 December sweeper v4 cleared the plate in 5 of 6 runs, and four times the next print started with nobody at the machine. The two parts that stayed were only 2 mm thick, so the current version (v8) accepts no part lower than **4 mm**. Its first unattended cycle was clean: nine flat 4 mm parts and the sweeper left the plate, no push lost any motion, the plate photo matched the empty plate, and the next print started by itself. A longer series is running now; its results will be added to the [test log](docs/test_2026-12-23.md). See [Limitations](#limitations).
+> **Status, 23 December 2026.** Prototype, tested on one U1. On 22 December sweeper v4 cleared the plate in 5 of 6 runs, and four times the next print started with nobody at the machine. The two parts that stayed were only 2 mm thick, so the current version (v8) accepts no part lower than **4 mm**. Its first two unattended cycles were clean: 18 parts and both sweepers left the plate, no push lost any motion, both plate photos matched the empty plate, and the next print started by itself each time. A longer series is running now; its results will be added to the [test log](docs/test_2026-12-23.md). See [Limitations](#limitations).
 >
 > The project was called *U1 Eject* until 23 December; the scripts and console messages still use that name.
 
@@ -27,7 +27,7 @@ Pushing parts off with the toolhead is a known method on other printers (see Pri
 
 ## How we got here
 
-Printing one plate after the other without anyone at the machine sounds simple, and it did not work the first time. The current version is the eighth. Behind it are **ten complete print-and-eject cycles** on the machine, about 13 hours of them, plus the runs that the printer or the loop stopped on the way. Most of what is in the scripts today is there because something went wrong first:
+Printing one plate after the other without anyone at the machine sounds simple, and it did not work the first time. The current version is the eighth. Behind it are **eleven complete print-and-eject cycles** on the machine, about 14 hours of them, plus the runs that the printer or the loop stopped on the way. Most of what is in the scripts today is there because something went wrong first:
 
 | Version | What the machine taught us |
 |---|---|
@@ -37,9 +37,9 @@ Printing one plate after the other without anyone at the machine sounds simple, 
 | v5 | A stiffer blade and 22 extra clearing lanes. The same two thin parts stayed again, so stiffness alone was not the answer. |
 | v6 | Stopped by a pause of the printer during its only run; no result |
 | v7 | A comb-shaped blade on one half, tried against 11 thin chips: 4 stayed. No better, dropped. |
-| v8 | The blade of v5 and a rule instead of more force: no part lower than 4 mm. First cycle: everything left the plate. |
+| v8 | The blade of v5 and a rule instead of more force: no part lower than 4 mm. First two cycles: everything left the plate. |
 
-Counted over all runs, every part of 4 mm or more was cleared (23 of 23), while 8 of 28 parts between 1 and 2.4 mm stayed. Between 2.4 and 4 mm nothing has been tested yet.
+Counted over all runs, every part of 4 mm or more was cleared (32 of 32), while 8 of 28 parts between 1 and 2.4 mm stayed. Between 2.4 and 4 mm nothing has been tested yet.
 
 ## What happens at the end of a print
 
