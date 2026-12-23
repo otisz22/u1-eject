@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Slice one series plate in FOUR colours (sweeper v5 + parts) with the Snapmaker Orca command line and add the
+"""Slice one series plate in FOUR colours (sweeper v8 + parts) with the Snapmaker Orca command line and add the
 eject block. Colours go by height: the tallest quarter of the parts and the sweeper get the plate's main
 filament, the shorter quarters the other three, so the upper layers need fewer tool changes.
 
 This is the script as used on the test machine. It expects a work folder E with: settings/ (machine, process
-and filament profiles exported from Snapmaker Orca, and a datadir), series/ (this folder), v5/ (the sweeper STL
+and filament profiles exported from Snapmaker Orca, and a datadir), series/ (this folder), v8/ (the sweeper STL
 and u1_eject.py) and work/. Set E and ORCA for your machine.   python3 slice_plate.py B"""
 import subprocess, json, os, shutil, re, sys
 E = os.environ.get('U1_EJECT_WORK', '/path/to/work')
-S, SER, OUT = E + '/settings', E + '/series', E + '/v5'
+S, SER, OUT = E + '/settings', E + '/series', E + '/v8'
 ORCA = '/Applications/Snapmaker Orca.app/Contents/MacOS/Snapmaker_Orca'
 CX, CY = 135.5, 136.0
 COL = '#080A0D;#E2DEDB;#6C5BB1;#EEDDD2'
 FIL = [S + '/filament_SnapSpeed.json'] * 4
-MAIN = {'A': 1, 'B': 2, 'C': 3, 'D': 4, 'E': 1, 'F': 2}
+MAIN = {'A': 1, 'B': 2, 'C': 3, 'D': 4, 'E': 1, 'F': 2, 'G': 2, 'H': 1}
 pid = sys.argv[1]
 INFILL = sys.argv[2] if len(sys.argv) > 2 else '8%'
 man = json.load(open(SER + '/plate_%s.json' % pid))
@@ -27,14 +27,14 @@ for gi, sz in enumerate(sizes):
     for o in objs[k:k + sz]:
         fil[o['file']] = main if gi == 0 else others[gi - 1]
     k += sz
-tag = 'v5_' + pid
+tag = 'v8_' + pid
 work = E + '/work/' + tag
 shutil.rmtree(work, ignore_errors=True); os.makedirs(work)
 proc = json.load(open(S + '/process_U1.json'))
 proc.update({'enable_prime_tower': '0', 'brim_type': 'no_brim', 'brim_width': '0', 'skirt_loops': '0',
              'sparse_infill_density': INFILL, 'top_shell_layers': '3', 'top_shell_thickness': '0.6', 'bottom_shell_layers': '3'})
 pj = work + '/process.json'; json.dump(proc, open(pj, 'w'))
-items = [(E + '/v5/U1_eject_sweeper_v5.stl', main)] + [(SER + '/stl/' + o['file'], fil[o['file']]) for o in man['objects']]
+items = [(E + '/v8/U1_eject_sweeper_v8.stl', main)] + [(SER + '/stl/' + o['file'], fil[o['file']]) for o in man['objects']]
 asm = {"plates": [{"plate_name": "plate1", "need_arrange": False, "objects": [
     {"path": p, "count": 1, "subtype": "normal_part", "filaments": [f], "assemble_index": [i + 1],
      "pos_x": [CX], "pos_y": [CY], "pos_z": [0.0]} for i, (p, f) in enumerate(items)]}]}

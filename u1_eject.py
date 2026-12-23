@@ -15,6 +15,9 @@ housing pushes them, so the nozzle touches nothing while the sweeper is pushed.
 v5 (2026-12-22): blade 3.6 mm thick (was 2.4) and a second brace per side that reaches the blade end, because
 2 mm thick parts at the blade ends stayed on the plate; all pushes end at Y 4 (the head meets its front end
 stop below that); lanes with the housing and with the nozzle after the sweeper; a photo pose at the end.
+v8 (2026-12-23): same sweeper. New rule: no part lower than 4 mm (MIN_H); `post` refuses such a plate. Parts of
+1 to 2.4 mm were left behind near the blade ends in several runs; every part of 4 mm or more was pushed off.
+The low nozzle lanes of v5 are switched off: they left a 42 mm part on the front rim of the plate, out of reach.
 
 After the print, the block written by this script
   1. retracts, switches the heaters off and waits until the bed and the nozzle are cool,
@@ -83,7 +86,9 @@ class Geo:
     SAFE_X = 200.0                       # the head only ever comes down at (SAFE_X, --land): no part is printed under it there
     LANE_Z = 3.0                         # nozzle height of the housing lanes: the 4 mm blade passes under the housing
     LANES2 = (141.0, 86.0, 31.0, 196.0, 246.0)
-    FLAT_H = 6.5                         # parts up to this height also get low nozzle lanes
+    FLAT_H = 0.0                         # v8: no low nozzle lanes (6.5 in v5). A slow lane can only take a part to Y 4;
+                                         # a flat part less than about 50 mm deep then stays on the front rim of the plate
+    MIN_H = 4.0                          # v8: lowest part the sweeper is trusted with (top of the part above the plate, mm)
     GRID0, PITCH = 8.0, 14.0             # low lanes at X = GRID0 + k * PITCH
     PHOTO_Z = 19.0
 
@@ -286,7 +291,7 @@ def block(a, g, tool, zmax, lanes3):
     out = []
     w = out.append
     w('; ===== U1 Eject (u1_eject.py): cool, push the sweeper off the plate, re-home =====')
-    w('; v5: one push at X %.1f, blade Y %.1f-%.1f, front stops at Y %.1f, rail rear Y %.1f, active tool T%d, top Z %.2f' % (g.NX, g.YF, g.yb, g.TOOTH_R, g.RAIL_R, tool, zmax))
+    w('; v8: one push at X %.1f, blade Y %.1f-%.1f, front stops at Y %.1f, rail rear Y %.1f, active tool T%d, top Z %.2f' % (g.NX, g.YF, g.yb, g.TOOTH_R, g.RAIL_R, tool, zmax))
     w('M83')
     w('G1 E-%.1f F1800 ; retract like a toolchange, so the nozzle does not drip while it cools' % a.retract)
     w('G90')
@@ -474,6 +479,10 @@ def cmd_post(a):
             want[0], want[2], want[1], want[3], '; '.join('%s %s' % (n, [round(v, 1) for v in b]) for n, b in objs.items())))
     loads, sw_g = find_loads(lines, sw[0], end_idx)
     tops = object_tops(lines, end_idx)
+    low = sorted((tops.get(n, 99.0), n) for n in objs if n != sw[0] and tops.get(n, 99.0) < g.MIN_H - 0.05)
+    if low:
+        raise SystemExit('ERROR: %d part(s) lower than %.1f mm: %s. The sweeper does not move parts that low reliably.' % (
+            len(low), g.MIN_H, '; '.join('%s %.2f mm' % (n, h) for h, n in low)))
     flats = [(n, b, tops.get(n, 99.0)) for n, b in objs.items() if n != sw[0] and tops.get(n, 99.0) <= g.FLAT_H]
     grid = [g.GRID0 + k * g.PITCH for k in range(int((262.0 - g.GRID0) / g.PITCH) + 1)]
     pick = [x for x in grid if any(b[0] - g.PITCH / 2 <= x <= b[2] + g.PITCH / 2 for _, b, _ in flats)]

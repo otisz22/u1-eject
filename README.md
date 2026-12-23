@@ -4,9 +4,13 @@
 
 A printed sweeper, a G-code post-processor and a guarded print loop. No extra hardware except a box in front of the open door.
 
-![Sweeper and test parts on the plate](docs/plate_layout.png)
+| Print done | 14 minutes later |
+|---|---|
+| ![Nine parts and the sweeper on the plate](docs/photos/v8_cycle1_before.jpg) | ![The same plate, empty](docs/photos/v8_cycle1_after.jpg) |
 
-> **Status, 23 December 2026.** Prototype, tested on one U1. On 22 December sweeper v4 cleared the plate in 5 of 6 runs, and four times the next print started with nobody at the machine. The two parts that stayed were only 2 mm thick, so the current version (v8) accepts no part lower than **4 mm**. Its first unattended cycle was clean: nine flat 4 mm parts and the sweeper left the plate, no push lost any motion, the plate photo matched the empty plate, and the next print started by itself. A longer series is running now; its results and the v8 files will be added here. The text and files below describe v5. See [Limitations](#limitations).
+*Both pictures come from the printer's own camera, 23 December, first cycle of v8. Nobody was at the machine.*
+
+> **Status, 23 December 2026.** Prototype, tested on one U1. On 22 December sweeper v4 cleared the plate in 5 of 6 runs, and four times the next print started with nobody at the machine. The two parts that stayed were only 2 mm thick, so the current version (v8) accepts no part lower than **4 mm**. Its first unattended cycle was clean: nine flat 4 mm parts and the sweeper left the plate, no push lost any motion, the plate photo matched the empty plate, and the next print started by itself. A longer series is running now; its results will be added to the [test log](docs/test_2026-12-23.md). See [Limitations](#limitations).
 >
 > The project was called *U1 Eject* until 23 December; the scripts and console messages still use that name.
 
@@ -43,14 +47,13 @@ Counted over all runs, every part of 4 mm or more was cleared (23 of 23), while 
 
 1. Retract, heaters off, both fans on, wait until the bed is at 25 °C and the nozzle at 50 °C.
 2. Lower the head between the guide posts and push the sweeper to the front in one straight move of 263 mm. The parts fall off the front edge; three short pushes on a rear post send the sweeper after them.
-3. *(v5)* Five lanes with the carriage housing, 3 mm above the plate, across the whole width: they take anything tall that stayed behind.
-4. *(v5)* Lanes with the cold nozzle 0.6 mm above the plate at 0.30 A, 14 mm apart, only where flat parts (up to 6.5 mm tall) were printed.
-5. After every push and every lane: full motor current, re-home X/Y, report the motor positions. Lost motion shows which move was blocked, and lost steps cannot carry over to the tool dock.
-6. *(v5)* The bed moves 19 mm below the nozzle and waits three minutes. In this position the printer's camera sees the whole plate.
+3. Five lanes with the carriage housing, 3 mm above the plate, across the whole width: they take anything tall that stayed behind.
+4. After every push and every lane: full motor current, re-home X/Y, report the motor positions. Lost motion shows which move was blocked, and lost steps cannot carry over to the tool dock.
+5. The bed moves 19 mm below the nozzle and waits eight minutes, long enough for the camera to renew its picture. In this position the printer's camera sees the whole plate.
 
 The script also moves the printer's start line from the front edge to the front of the blade, so it leaves with the sweeper instead of piling up print after print.
 
-`u1_loop3.py` runs on a computer in the same network. It starts the next file only if the print reached `complete`, the eject block reported `done`, and the photo of the plate matches a reference photo of the empty plate. Without a photo (network), it continues only if no push or lane lost motion. It only ever sends "start this file": all motion comes from the G-code file on the printer.
+`u1_loop4.py` runs on a computer in the same network. It starts the next file only if the print reached `complete`, the eject block reported `done`, and the photo of the plate matches a reference photo of the empty plate. Without a photo it stops. It only ever sends "start this file": all motion comes from the G-code file on the printer.
 
 ## Test results, 22 December 2026
 
@@ -90,7 +93,7 @@ Between runs 5 and 6, and after run 8, the plate was cleared from a distance wit
 | Bed cooling 65 → 30 °C, no fan | 22 min 29 s | `data/2026-12-21_bed_cooldown_no_fan.csv` |
 | Sweeper filament per plate | 8.2 g | sliced files, Snapmaker Orca 2.4.1 |
 | Sweeper push | 263 mm in 11 s | G-code |
-| Whole eject block of v5 after cooling, plate with 9 flat parts | 15 to 20 min (estimate, not yet measured) | 22 lanes with re-homing, 3 min for the photo |
+| Eject block of v8 after cooling | about 11 min, 8 of them for the photo | cycle of 23 December, console times |
 | Room for parts | 214 x 186 mm | geometry |
 | X/Y motor current: stock / homing / pushing / low lanes | 1.2 / 0.65 / 0.5 / 0.30 A | printer configuration, G-code |
 | Nozzle to front of the carriage housing | 66 mm | published models, `docs/carriage_geometry.md` |
@@ -114,21 +117,22 @@ python3 run_once.py http://PRINTER_IP:7125 U1_photo_ref.gcode empty_plate.jpg
 python3 run_once.py http://PRINTER_IP:7125 U1_park.gcode
 
 # 5. After supervised single runs have worked: let it repeat.
-python3 u1_loop3.py --file plate_eject.gcode --ref empty_plate.jpg --hours 24 --out runs --printer http://PRINTER_IP:7125
+python3 u1_loop4.py --file plate_eject.gcode --ref empty_plate.jpg --hours 24 --out runs --printer http://PRINTER_IP:7125
 ```
 
 Python 3. The scripts for the printer use the standard library only; `plate_check.py` needs Pillow and numpy, `sim/` needs numpy and a C compiler.
 
 | File | What it is |
 |---|---|
-| `u1_eject.py` | Sweeper generator and G-code post-processor, v5 |
-| `u1_loop3.py`, `plate_check.py` | Print loop for v5 files, and its comparison of the plate photo with the reference |
+| `u1_eject.py` | Sweeper generator and G-code post-processor, v8 |
+| `u1_loop4.py`, `plate_check.py` | Print loop for v8 files, and its comparison of the plate photo with the reference |
 | `upload.py`, `run_once.py` | Upload with read-back check; start a file exactly once and watch it |
 | `gcode/` | Two small jobs: move to the photo position, park the bed |
-| `models/U1_eject_sweeper_v5.stl` | The sweeper, v5 |
+| `models/U1_eject_sweeper_v8.stl` | The sweeper, v8 (same shape as v5) |
+| `v5/`, `v6/`, `v7/` | The later versions as they were tested, including the comb blade of v7 |
 | `v4/` | Sweeper, post-processor and loop exactly as used in runs 2 to 8 |
 | `series/` | The six test plates: part models, plate layouts and the slicing script (paths and profiles of the test machine) |
-| `docs/test_2026-12-22.md`, `docs/photos/` | Test log of 22 December with camera frames |
+| `docs/test_2026-12-22.md`, `docs/test_2026-12-23.md`, `docs/photos/` | Test logs with camera frames |
 | `docs/carriage_geometry.md` | Dimensions of the U1 carriage housing, with sources |
 | `docs/make_layout.py` | Draws the plate picture above from the sweeper STL and a sliced file |
 | `models/U1_carriage_blade.stl` | A slide-on blade for the carriage; shelved, never printed |
@@ -139,16 +143,17 @@ Python 3. The scripts for the printer use the standard library only; `plate_chec
 
 `u1_eject.py post` refuses to write a file if the sweeper is not exactly where it is expected, if a part lies outside the swept area, or if the file already has an eject block. It then follows its own moves and stops if any of them leaves the plate, comes down anywhere but at the fixed landing points, pushes at the wrong height, or is not followed by re-homing.
 
-`u1_loop3.py` stops and leaves the printer alone on a pause, an error, a timeout, a photo that does not match, or missing data. It never sends a move.
+`u1_loop4.py` stops and leaves the printer alone on a pause, an error, a timeout, a photo that does not match, or missing data. It never sends a move.
 
 ## Limitations
 
 - Designed for and tested on one machine: a Snapmaker U1 with the textured PEI plate, PLA, and G-code from Snapmaker Orca 2.4.1. One day of testing.
-- Version 5 is new: its extra stages and the photo check have been checked in software and in single moves, not yet over many cycles.
+- No part lower than 4 mm: the post-processor refuses such a plate. Between 2.4 and 4 mm nothing has been tested.
+- Version 8 is new. The number of cycles behind it is in the test log.
 - The front door must be open and the space in front of the bed clear. A part can still land beside the plate, where the head cannot reach it.
-- Parts between about 3 and 6 mm tall are too low for the housing lanes and too tall to pass under the housing during the low lanes; the sweeper is the only stage that should move them well.
+- Parts between 4 and about 6 mm tall are too low for the housing lanes; the sweeper is the only stage that moves them.
 - Parts that stay stuck when cold are not forced off; the loop stops.
-- Each plate spends 8 g of filament on the sweeper, and with v5 cooling plus clearing takes an estimated 25 to 30 minutes per plate, so it only pays off for repeated or overnight jobs.
+- Each plate spends 8 g of filament on the sweeper, and cooling plus clearing takes about 20 minutes per plate, so it only pays off for repeated or overnight jobs.
 - The photo check compares with a reference picture; a change of light in the room can stop the loop without need.
 
 ## Safety
