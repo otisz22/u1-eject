@@ -1,11 +1,14 @@
-# U1 Eject
+# U1 Nonstop
 
-**Let a Snapmaker U1 clear its own plate, so the next print can start by itself.**
+**Print. Clear. Repeat.** Your Snapmaker U1 clears its own plate and starts the next print by itself.
+
 A printed sweeper, a G-code post-processor and a guarded print loop. No extra hardware except a box in front of the open door.
 
 ![Sweeper and test parts on the plate](docs/plate_layout.png)
 
-> **Status, 22 December 2026.** Tested on one U1 for a day. With sweeper v4 the printer cleared its plate by itself in 5 of 6 runs, and four times the next print then started with nobody at the machine. In the sixth run two flat parts stayed on the plate, and the printer's own clean-bed check stopped the next print. Version 5 (two more clearing stages and a photo check of the plate) went on the machine the same evening; its results will be added here. Still a prototype: see [Limitations](#limitations).
+> **Status, 23 December 2026.** Prototype, tested on one U1. On 22 December sweeper v4 cleared the plate in 5 of 6 runs, and four times the next print started with nobody at the machine. The two parts that stayed were only 2 mm thick, so the current version (v8) accepts no part lower than **4 mm**. Its first unattended cycle was clean: nine flat 4 mm parts and the sweeper left the plate, no push lost any motion, the plate photo matched the empty plate, and the next print started by itself. A longer series is running now; its results and the v8 files will be added here. The text and files below describe v5. See [Limitations](#limitations).
+>
+> The project was called *U1 Eject* until 23 December; the scripts and console messages still use that name.
 
 ## The idea
 
@@ -138,7 +141,7 @@ This G-code moves a real machine with parts loose on the plate. Stay at the prin
 
 ## Prior art
 
-Clearing a cooled plate with the toolhead is established on other printers, for example 3DQue AutoFarm and FarmLoop, and SimplyPrint describes a G-code push-off for the U1's type of bed. This project adds a printed sweeper that is guided by the U1's own carriage housing, follow-up lanes, and checks written for the U1.
+Clearing a cooled plate with the toolhead is established, for example 3DQue AutoFarm and FarmLoop. The U1 is not new ground either: SimplyPrint lists [FarmLoop for the Snapmaker U1](https://simplyprint.io/features/autoprint/farmloop) and describes a G-code push-off for the U1's type of bed. This project does not claim to be the first; it adds a printed sweeper that is guided by the U1's own carriage housing, follow-up lanes, and checks written for the U1.
 
 Related project by the same author: [u1-towerless](https://github.com/otisz22/u1-towerless), measurements of the prime tower's cost on the U1.
 
