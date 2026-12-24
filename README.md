@@ -10,6 +10,10 @@ A printed sweeper, a G-code post-processor and a guarded print loop. No extra ha
 
 *Both pictures come from the printer's own camera, 23 December, first cycle of v8. Nobody was at the machine.*
 
+**Video:** [one night, six plates in a row (68 s)](docs/u1_nonstop_night.mp4). In the night of 23 to 24 December the U1 ran six plates in just under 11 hours; five were empty after the first clearing run, one after the second. The video is made only from pictures of the printer's own camera.
+
+![One clearing run: 14 parts are pushed off, the plate photo shows an empty plate](docs/photos/night_clearing_run.gif)
+
 > **Status, 23 December 2026.** Prototype, tested on one U1. On 22 December sweeper v4 cleared the plate in 5 of 6 runs, and four times the next print started with nobody at the machine. The two parts that stayed were only 2 mm thick, so the current version (v8) accepts no part lower than **4 mm**. Its first two unattended cycles were clean: 18 parts and both sweepers left the plate, no push lost any motion, both plate photos matched the empty plate, and the next print started by itself each time. A longer series is running now; its results will be added to the [test log](docs/test_2026-12-23.md). See [Limitations](#limitations).
 >
 > The project was called *U1 Eject* until 23 December; the scripts and console messages still use that name.
