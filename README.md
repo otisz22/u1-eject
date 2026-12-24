@@ -10,7 +10,7 @@ A printed sweeper, a G-code post-processor and a guarded print loop. No extra ha
 
 *Both pictures come from the printer's own camera, 23 December, first cycle of v8. Nobody was at the machine.*
 
-**Video:** [one night, six plates in a row (68 s)](docs/u1_nonstop_night.mp4). In the night of 23 to 24 December the U1 ran six plates in just under 11 hours; five were empty after the first clearing run, one after the second. The video is made only from pictures of the printer's own camera.
+**Video:** [one night, six plates in a row (68 s)](docs/u1_nonstop_night.mp4), also [on YouTube](https://youtu.be/pJ7-VSq9Ils). In the night of 23 to 24 December the U1 ran six plates in just under 11 hours; five were empty after the first clearing run, one after the second. The video is made only from pictures of the printer's own camera.
 
 ![One clearing run: 14 parts are pushed off, the plate photo shows an empty plate](docs/photos/night_clearing_run.gif)
 
