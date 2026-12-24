@@ -14,7 +14,9 @@ A printed sweeper, a G-code post-processor and a guarded print loop. No extra ha
 
 ![One clearing run: 14 parts are pushed off, the plate photo shows an empty plate](docs/photos/night_clearing_run.gif)
 
-> **Status, 23 December 2026.** Prototype, tested on one U1. On 22 December sweeper v4 cleared the plate in 5 of 6 runs, and four times the next print started with nobody at the machine. The two parts that stayed were only 2 mm thick, so the current version (v8) accepts no part lower than **4 mm**. Its first two unattended cycles were clean: 18 parts and both sweepers left the plate, no push lost any motion, both plate photos matched the empty plate, and the next print started by itself each time. A longer series is running now; its results will be added to the [test log](docs/test_2026-12-23.md). See [Limitations](#limitations).
+> **Status, 23 December 2026.** Prototype, tested on one U1. On 22 December sweeper v4 cleared the plate in 5 of 6 runs, and four times the next print started with nobody at the machine. The two parts that stayed were only 2 mm thick, so the current version (v8) accepts no part lower than **4 mm**. Its first two unattended cycles were clean: 18 parts and both sweepers left the plate, no push lost any motion, both plate photos matched the empty plate, and the next print started by itself each time. The longer series that followed is in the test logs of [23 December](docs/test_2026-12-23.md) and [24 December](docs/test_2026-12-24.md). See [Limitations](#limitations).
+>
+> **Status, 24 December 2026.** In the night of 23 to 24 December the loop ran six plates in a row in just under 11 hours, with nobody at the machine: five were empty after the first clearing run, one after the second. In the morning the series stopped once. On plate D a ring came loose during the print, a part with loose threads stayed at the front corner after the push, and the printer's own homing check cancelled the clearing job. Nothing was printed on that plate. After a look through the camera from a distance (plate empty) the series went on without plate D. A [chute for the front edge](chute/README.md) is designed and not printed yet.
 >
 > The project was called *U1 Eject* until 23 December; the scripts and console messages still use that name.
 
@@ -136,12 +138,12 @@ Python 3. The scripts for the printer use the standard library only; `plate_chec
 | `daemon.py` | Starts a command detached from the shell, with its output in a file |
 | `chute/` | Chute for the front edge of the plate: parametric model, STL files and checks. Designed, not printed yet |
 | `upload.py`, `run_once.py` | Upload with read-back check; start a file exactly once and watch it |
-| `gcode/` | Two small jobs: move to the photo position, park the bed |
+| `gcode/` | Three small jobs: move to the photo position; park the bed; home, take two pictures at the photo position and park |
 | `models/U1_eject_sweeper_v8.stl` | The sweeper, v8 (same shape as v5) |
 | `v5/`, `v6/`, `v7/` | The later versions as they were tested, including the comb blade of v7 |
 | `v4/` | Sweeper, post-processor and loop exactly as used in runs 2 to 8 |
 | `series/` | The six test plates: part models, plate layouts and the slicing script (paths and profiles of the test machine) |
-| `docs/test_2026-12-22.md`, `docs/test_2026-12-23.md`, `docs/photos/` | Test logs with camera frames |
+| `docs/test_2026-12-22.md`, `docs/test_2026-12-23.md`, `docs/test_2026-12-24.md`, `docs/photos/` | Test logs with camera frames |
 | `docs/carriage_geometry.md` | Dimensions of the U1 carriage housing, with sources |
 | `docs/make_layout.py` | Draws the plate picture above from the sweeper STL and a sliced file |
 | `models/U1_carriage_blade.stl` | A slide-on blade for the carriage; shelved, never printed |
@@ -156,7 +158,7 @@ Python 3. The scripts for the printer use the standard library only; `plate_chec
 
 ## Limitations
 
-- Designed for and tested on one machine: a Snapmaker U1 with the textured PEI plate, PLA, and G-code from Snapmaker Orca 2.4.1. One day of testing.
+- Designed for and tested on one machine: a Snapmaker U1 with the textured PEI plate, PLA, and G-code from Snapmaker Orca 2.4.1. Three days of testing.
 - No part lower than 4 mm: the post-processor refuses such a plate. Between 2.4 and 4 mm nothing has been tested.
 - Version 8 is new. The number of cycles behind it is in the test log.
 - The front door must be open and the space in front of the bed clear. A part can still land beside the plate, where the head cannot reach it.

@@ -1,0 +1,26 @@
+; U1 look: home, go to the photo pose, take pictures, park. No heating. Lines taken from U1_photo_ref.gcode and from the clearing job.
+M140 S0
+M104 S0 T0
+M104 S0 T1
+M104 S0 T2
+M104 S0 T3
+G90
+M83
+G28
+G1 Z25 F1500
+G1 X200 Y267 F6000
+G1 Z19 F600
+M400
+G4 P9000
+M400
+RESPOND MSG="U1 look: photo"
+TIMELAPSE_TAKE_FRAME DEBUG=1
+G4 P4000
+M400
+TIMELAPSE_TAKE_FRAME DEBUG=1
+G4 P3000
+M400
+RESPOND MSG="U1 look: end"
+G1 Z200 F1500
+M400
+M84
