@@ -16,7 +16,7 @@ A printed sweeper, a G-code post-processor and a guarded print loop. No extra ha
 
 > **Status, 23 December 2026.** Prototype, tested on one U1. On 22 December sweeper v4 cleared the plate in 5 of 6 runs, and four times the next print started with nobody at the machine. The two parts that stayed were only 2 mm thick, so the current version (v8) accepts no part lower than **4 mm**. Its first two unattended cycles were clean: 18 parts and both sweepers left the plate, no push lost any motion, both plate photos matched the empty plate, and the next print started by itself each time. The longer series that followed is in the test logs of [23 December](docs/test_2026-12-23.md) and [24 December](docs/test_2026-12-24.md). See [Limitations](#limitations).
 >
-> **Status, 24 December 2026.** In the night of 23 to 24 December the loop ran six plates in a row in just under 11 hours, with nobody at the machine: five were empty after the first clearing run, one after the second. In the morning the series stopped once. On plate D a ring came loose during the print, a part with loose threads stayed at the front corner after the push, and the printer's own homing check cancelled the clearing job. Nothing was printed on that plate. After a look through the camera from a distance (plate empty) the series went on without plate D. A [chute for the front edge](chute/README.md) is designed and not printed yet.
+> **Status, 24 December 2026.** In the night of 23 to 24 December the loop ran six plates in a row in just under 11 hours, with nobody at the machine. By the evening of 24 December it was twelve plates in 22.5 hours: eight were empty after the first clearing run and three after a second run that the loop started by itself. Once the loop paused and went on after a look through the camera from a distance. No print was started on a plate that was not empty ([test log](docs/test_2026-12-24.md)). A [chute for the front edge](chute/README.md) is designed and not printed yet.
 >
 > The project was called *U1 Eject* until 23 December; the scripts and console messages still use that name.
 
@@ -173,7 +173,7 @@ This G-code moves a real machine with parts loose on the plate. Stay at the prin
 
 ## A chute for the front edge
 
-Designed on 24 December, **not printed and not tried yet**. Until now the parts drop over the bare front edge of the plate into a box, and the front edge is where parts have stayed lying. The chute stands on the table in front of the open door, takes everything from the edge and slides it into the box. Its lip sits 3 mm in front of the steel sheet and 4 mm below the plate surface, so the bed moves past it freely. It is made of 22 printed pieces and a setting gauge: no supports, no glue, nothing fixed to the printer.
+Designed on 24 December, **not printed and not tried yet**. Until now the parts drop over the bare front edge of the plate into a box. The chute stands on the table in front of the open door, takes everything from the edge and slides it into the box. Its lip sits 3 mm in front of the steel sheet and 4 mm below the plate surface, so the bed moves past it freely. It is made of 22 printed pieces and a setting gauge: no supports, no glue, nothing fixed to the printer.
 
 ![The chute in front of the printer](chute/pictures/chute_assembly.jpg)
 

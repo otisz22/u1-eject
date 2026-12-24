@@ -2,7 +2,7 @@
 
 **Status, 24 December 2026: designed and checked by calculation. Not printed and not tried on the printer yet.**
 
-Until now the parts drop over the bare front edge of the plate into a box. The front edge is where things went wrong in the tests: a letter T stayed lying on it, and once the sweeper hung on it. This chute takes everything from the edge and slides it into the box.
+Until now the parts drop over the bare front edge of the plate into a box. This chute takes everything from the edge and slides it into the box.
 
 ![The chute in front of the printer](pictures/chute_assembly.jpg)
 
