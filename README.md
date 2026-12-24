@@ -130,6 +130,11 @@ Python 3. The scripts for the printer use the standard library only; `plate_chec
 |---|---|
 | `u1_eject.py` | Sweeper generator and G-code post-processor, v8 |
 | `u1_loop4.py`, `plate_check.py` | Print loop for v8 files, and its comparison of the plate photo with the reference |
+| `u1_loop5.py`, `clear_job.py` | Print loop in use since the evening of 23 December. Like loop 4; in addition, when the plate photo shows that something is left, it writes a clearing job, runs it and looks again, up to four times in a row. Needs `upload.py` and `plate_check.py` beside it |
+| `tangle.py`, `calib.py`, `cam_u1.json` | Check of the layer pictures for tangled filament, with a model of the chamber camera. Experimental, see the test log of 23 December. Needs OpenCV; `calib.py` needs SciPy |
+| `add_photos.py` | Adds photo commands to an ejecting file, so that the printer's own camera records the clearing. It proves that the motion stays the same |
+| `daemon.py` | Starts a command detached from the shell, with its output in a file |
+| `chute/` | Chute for the front edge of the plate: parametric model, STL files and checks. Designed, not printed yet |
 | `upload.py`, `run_once.py` | Upload with read-back check; start a file exactly once and watch it |
 | `gcode/` | Two small jobs: move to the photo position, park the bed |
 | `models/U1_eject_sweeper_v8.stl` | The sweeper, v8 (same shape as v5) |
@@ -163,6 +168,14 @@ Python 3. The scripts for the printer use the standard library only; `plate_chec
 ## Safety
 
 This G-code moves a real machine with parts loose on the plate. Stay at the printer for the first runs, keep a hand on Stop, start with an empty bed, and use it at your own risk. The checks described here are meant to stop the loop when something is wrong; they do not make unattended printing safe. Have someone qualified look at the setup before you leave it alone.
+
+## A chute for the front edge
+
+Designed on 24 December, **not printed and not tried yet**. Until now the parts drop over the bare front edge of the plate into a box, and the front edge is where parts have stayed lying. The chute stands on the table in front of the open door, takes everything from the edge and slides it into the box. Its lip sits 3 mm in front of the steel sheet and 4 mm below the plate surface, so the bed moves past it freely. It is made of 22 printed pieces and a setting gauge: no supports, no glue, nothing fixed to the printer.
+
+![The chute in front of the printer](chute/pictures/chute_assembly.jpg)
+
+The model, the STL files, the checks that were run on them and the list of what is still unknown are in [chute/](chute/README.md).
 
 ## What comes next
 

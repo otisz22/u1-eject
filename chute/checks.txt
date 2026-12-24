@@ -1,0 +1,53 @@
+OK   bed size chute_half_left           179.2 x 177.6 x 133.3 mm
+OK   no overhang chute_half_left        overhang area steeper than 45 deg: 0.01 mm2
+OK   bed size chute_half_right          177.6 x 179.2 x 133.3 mm
+OK   no overhang chute_half_right       overhang area steeper than 45 deg: 0.01 mm2
+OK   bed size arm_x2                    224.1 x 239.3 x 5.0 mm
+OK   no overhang arm_x2                 overhang area steeper than 45 deg: 0.00 mm2
+OK   bed size leg_x2                    208.0 x 199.0 x 5.0 mm
+OK   no overhang leg_x2                 overhang area steeper than 45 deg: 0.00 mm2
+OK   bed size bar_front_x1              295.8 x 26.0 x 5.0 mm (diagonal on the bed)
+OK   no overhang bar_front_x1           overhang area steeper than 45 deg: 0.00 mm2
+OK   bed size bar_rear_x1               295.8 x 26.0 x 13.0 mm (diagonal on the bed)
+OK   no overhang bar_rear_x1            overhang area steeper than 45 deg: 0.00 mm2
+OK   bed size screw_x2                  27.6 x 27.6 x 63.0 mm
+OK   no overhang screw_x2               overhang area steeper than 45 deg: 0.00 mm2
+OK   bed size locknut_x2                25.4 x 22.0 x 6.0 mm
+OK   no overhang locknut_x2             overhang area steeper than 45 deg: 0.00 mm2
+OK   bed size wedge_x4                  26.0 x 6.4 x 7.6 mm
+OK   no overhang wedge_x4               overhang area steeper than 45 deg: 0.00 mm2
+OK   bed size pin_x6                    12.0 x 16.4 x 6.0 mm
+OK   no overhang pin_x6                 overhang area steeper than 45 deg: 0.00 mm2
+OK   bed size joist_x2                  274.0 x 24.6 x 5.0 mm (diagonal on the bed)
+OK   no overhang joist_x2               overhang area steeper than 45 deg: 0.00 mm2
+OK   bed size gauge_x1                  50.0 x 11.0 x 12.0 mm
+OK   no overhang gauge_x1               overhang area steeper than 45 deg: 0.00 mm2
+OK   bed column free: chute_left        volume inside the forbidden column: 0.000 mm3
+OK   head zone free: chute_left         volume above z = -1.4 within reach of the head: 0.000 mm3
+OK   bed column free: chute_right       volume inside the forbidden column: 0.000 mm3
+OK   head zone free: chute_right        volume above z = -1.4 within reach of the head: 0.000 mm3
+OK   bed column free: arm_left          volume inside the forbidden column: 0.000 mm3
+OK   head zone free: arm_left           volume above z = -1.4 within reach of the head: 0.000 mm3
+OK   bed column free: arm_right         volume inside the forbidden column: 0.000 mm3
+OK   head zone free: arm_right          volume above z = -1.4 within reach of the head: 0.000 mm3
+OK   bed column free: joist_1           volume inside the forbidden column: 0.000 mm3
+OK   head zone free: joist_1            volume above z = -1.4 within reach of the head: 0.000 mm3
+OK   bed column free: joist_2           volume inside the forbidden column: 0.000 mm3
+OK   head zone free: joist_2            volume above z = -1.4 within reach of the head: 0.000 mm3
+OK   gap to the sheet edge              min y outside the tab 8.00 (edge 5.0), in the tab range 17.00 (tab 14.0)
+OK   highest point near the plate       z = -1.50 mm (housing underside at +3.2)
+OK   no interference in the assembly    largest overlap of any two parts: 0.156 mm3 (253 pairs)
+OK   chute halves can be lowered into place along the normal at the first cross beam, 15 positions from 0.3 to 24 mm: largest overlap 0.000 mm3
+OK   cross beams can be dropped into the arms largest overlap 0.000 mm3
+OK   chute halves are held in place     moved 0.8 mm down the slope, up the slope, outwards, inwards they run into a stop (overlap 482.9, 482.6, 17.9, 738.2, 482.9, 482.6, 17.9, 738.2 mm3)
+OK   pin holes line up                  29 settings from -35.0 to +35.0 mm in 2.5 mm steps; plate surface 317.0 to 387.0 mm above the table
+OK   no interference at both ends of the range largest overlap 0.079 mm3
+OK   slope                              55 deg for the first 85 mm, 35 deg at the end, radius 150 mm between; sliding length 240 mm
+OK   end of the chute                   y 178, 170 mm below the plate = 182 mm above the table at the nominal height (147 to 217 over the range)
+OK   room under the front beam          sliding surface at y 68 is 89 mm below the plate
+OK   stands by itself                   mass 582 g, centre of mass at y 148, feet from y 122 to 330
+OK   load on the lip that tips it, pads on the printer (nominal) 289 g (pivot at y 102)
+OK   load on the lip that tips it, feet only (pads screwed in) 132 g (pivot at y 122)
+OK   pads against the printer: force with 500 g on the lip 29 N on the two pads together
+
+ALL CHECKS PASSED
