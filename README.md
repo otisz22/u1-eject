@@ -4,6 +4,8 @@
 
 A printed sweeper, a G-code post-processor and a guarded print loop. No extra hardware except a box in front of the open door.
 
+> **U1 Nonstop is an entry in the Snapmaker U1 Innovation Fund.** Community voting is open until 3 January 2027. If you would use it, your vote helps: https://app.easypromosapp.com/gallery/3055899/426629/810629275?lc=eng (you pick 10 projects in total; this one is #45389).
+
 | Print done | 14 minutes later |
 |---|---|
 | ![Nine parts and the sweeper on the plate](docs/photos/v8_cycle1_before.jpg) | ![The same plate, empty](docs/photos/v8_cycle1_after.jpg) |
